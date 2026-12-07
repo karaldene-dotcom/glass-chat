@@ -103,6 +103,7 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, NSWindowDelegate
         let restore = panel.isVisible ? nil : savedFrame
         if let f = restore { panel.setFrame(f, display: false) }
         panel.makeKeyAndOrderFront(nil)
+        scrollToBottom()
         if let f = restore { panel.setFrame(f, display: true) } // re-apply in case showing moved it
         panel.makeFirstResponder(web)
     }
@@ -156,7 +157,10 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, NSWindowDelegate
               let data = try? JSONEncoder().encode(text), let literal = String(data: data, encoding: .utf8) else { return }
         // Signed in: a rich editor (ProseMirror, sometimes #prompt-textarea). Signed out/narrow: a plain <textarea>.
         let js = """
-        (() => { const r = (() => { const el = document.querySelector('#prompt-textarea, .ProseMirror[contenteditable=true]') || document.querySelector('textarea[name=prompt]');
+        (() => {
+          // After "New chat" the page keeps a hidden 0x0 copy of the old box/button, so only use ones that are actually on the page.
+          const shown = sel => [...document.querySelectorAll(sel)].find(e => e.getBoundingClientRect().width > 0);
+          const r = (() => { const el = shown('#prompt-textarea, .ProseMirror[contenteditable=true], textarea[name=prompt]');
           if (!el) return 'no box';
           const isTA = el.tagName === 'TEXTAREA';
           const t = ((isTA ? el.value : el.innerText).trim() ? '\\n\\n' : '') + \(literal);
@@ -174,7 +178,8 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, NSWindowDelegate
           // Then send. If ChatGPT is still answering (no Send button yet), keep trying for up to a minute.
           // One timer at a time, so later copies just join the same message instead of piling up senders.
           // Answers: [data-chatgpt-assistant-response] (text in [data-response-body]); older page versions: [data-message-author-role].
-          const answers = () => document.querySelectorAll('[data-chatgpt-assistant-response], [data-message-author-role="assistant"]');
+          const answers = () => [...document.querySelectorAll('[data-chatgpt-assistant-response], [data-message-author-role="assistant"]')]
+            .filter(e => e.getBoundingClientRect().width > 0); // skip the hidden old chat left behind by "New chat"
           // Once a new answer exists, ChatGPT has stopped (no Stop button, turn marked complete) and the text held still for one tick: hand it to the app.
           const watchAnswer = (before) => {
             clearInterval(window.__glassWatch); let last = null, t = 0;
@@ -195,7 +200,7 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, NSWindowDelegate
           };
           clearInterval(window.__glassSend); let n = 0;
           window.__glassSend = setInterval(() => {
-            const b = document.querySelector('[data-testid="send-button"], #composer-submit-button, button[aria-label^="Send"]');
+            const b = shown('[data-testid="send-button"], #composer-submit-button, button[aria-label^="Send"]');
             if (b && !b.disabled) {
               const before = answers().length;
               b.click(); clearInterval(window.__glassSend); watchAnswer(before);
@@ -215,6 +220,18 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, NSWindowDelegate
         pb.clearContents()
         pb.setString(text, forType: .string)
         lastCopy = pb.changeCount // our own copy: don't send it back to ChatGPT
+        scrollToBottom()
+    }
+
+    // Bring the latest answer into view. In a small window the page's very bottom is only buttons and footer, so jump to where the answer starts.
+    func scrollToBottom() {
+        web.evaluateJavaScript("""
+        (() => { const a = [...document.querySelectorAll('[data-chatgpt-assistant-response], [data-message-author-role="assistant"]')]
+            .filter(e => e.getBoundingClientRect().width > 0).pop();
+          if (!a) return 'nothing';
+          a.style.scrollMarginTop = '56px'; // stay clear of the top bar
+          a.scrollIntoView({block: 'start'}); return 'latest answer'; })()
+        """)
     }
 
     // Below 460pt wide, shrink the page instead of letting it reflow, so everything scales with the window.
