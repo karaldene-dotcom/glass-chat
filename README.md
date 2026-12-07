@@ -1,0 +1,93 @@
+# Glass Chat
+
+**A see-through ChatGPT window for your Mac.** Press **Option+A** to show or hide it. Copy any text and it is sent to ChatGPT automatically.
+
+> **Mac only.** Glass Chat needs macOS 13 (Ventura) or newer. It does not work on Windows, Linux, iPhone or iPad.
+>
+> Glass Chat is an independent project. It is **not** made by or affiliated with OpenAI. It shows the normal chatgpt.com website in its own window.
+
+## What it does
+
+- **See-through window.** It starts at 20% opacity and floats above your other windows, on every desktop.
+- **Option+A** shows and hides it from any app.
+- **Auto-send copies.** Copy text anywhere (⌘C) and Glass Chat puts it in ChatGPT's message box and sends it, even while the window is hidden. **Option+Shift+A** turns this on and off. You hear a "tink" when it turns on and a "bottle" sound when it turns off.
+- **Scales with the window.** Make it small and everything inside shrinks to fit instead of getting cramped.
+- **Remembers your spot.** Put it in a corner and it stays there, even after a restart.
+- **Remembers your chat for 3 hours.** Come back within 3 hours and you're in the same chat. After 3 hours unused, you get a fresh one.
+- **Light mode**, always.
+
+> ⚠️ **About auto-send:** it is **on** when you first install. Everything you copy goes to ChatGPT right away, so don't copy anything private while it's on. Passwords copied from password managers that mark them as secret (1Password, Bitwarden, Apple Passwords and others) are skipped. Press **Option+Shift+A** to turn auto-send off.
+
+## Install
+
+You'll type a few commands into **Terminal**. Copy and paste them; you don't need to understand them.
+
+1. Open **Terminal**: press ⌘+Space, type `Terminal`, press Return.
+2. Paste this and press Return:
+
+   ```bash
+   git clone https://github.com/karaldene-dotcom/glass-chat.git ~/glass-chat && cd ~/glass-chat && ./install.sh
+   ```
+
+3. **If a window pops up about "command line developer tools":** click **Install** and wait until it finishes (a few minutes). Then paste this and press Return:
+
+   ```bash
+   cd ~/glass-chat && ./install.sh
+   ```
+
+4. The installer asks whether Glass Chat should open when you log in. Press Return for yes, or type `n` for no. If macOS asks whether Terminal may control "System Events", click **OK**. That's how the login item gets added.
+5. Glass Chat opens. **Sign in to ChatGPT** in the window once, and it stays signed in.
+
+**Downloaded the ZIP instead?** Unzip it, then open Terminal and run `cd ~/Downloads/glass-chat-main && ./install.sh`. Adjust the folder if you unzipped it somewhere else.
+
+The app is built on your own Mac and saved to the Applications folder in your home folder (`~/Applications/Glass Chat.app`). It has no Dock icon; use Option+A.
+
+## Shortcuts
+
+| Keys | What it does |
+|---|---|
+| **Option+A** | Show / hide Glass Chat (anywhere) |
+| **Option+Shift+A** | Turn auto-send of copied text on / off (anywhere) |
+| **⌘[** / **⌘]** | More see-through / more solid (from 20% to fully solid) |
+| **⌘W** | Hide (keeps the chat) |
+| Red close button | Ends the chat. Next time starts fresh. |
+| **⌘R** | Reload |
+| **⌘Q** | Quit |
+
+The ⌘ shortcuts work while the Glass Chat window is selected.
+
+## Signing in
+
+- **Apple** and **email** sign-in work.
+- **Google** sign-in usually works. If Google says *"This browser or app may not be secure"*, use email or Apple instead. Glass Chat can't get around that block.
+- Tip: press ⌘] a few times to make the window solid while you sign in, then ⌘[ to fade it again.
+
+## Troubleshooting
+
+**"Option+A is taken."** The ChatGPT desktop app may already use Option+A for its own small window. Open the ChatGPT app → Settings, clear or change its launcher shortcut, quit Glass Chat (⌘Q), and open it again from your Applications folder.
+
+**Copied text doesn't show up.** Check auto-send is on: press Option+Shift+A and listen for the "tink". If macOS asks whether Glass Chat may paste from other apps, click **Allow**.
+
+**I can't see the window.** At 20% it's faint. Press Option+A, then ⌘] a few times.
+
+## Update
+
+```bash
+cd ~/glass-chat && git pull && ./install.sh
+```
+
+## Uninstall
+
+```bash
+cd ~/glass-chat && ./uninstall.sh
+```
+
+This removes the app, the login item, its settings and its saved ChatGPT sign-in. Then delete the `glass-chat` folder.
+
+## Privacy
+
+Glass Chat talks only to chatgpt.com and the sign-in pages it uses, just like a browser would. It has no tracking, no analytics and no servers of its own. Your sign-in is stored on your Mac in Glass Chat's own browser storage, separate from Safari and Chrome. The whole app is one file, [`main.swift`](main.swift), if you want to check.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
