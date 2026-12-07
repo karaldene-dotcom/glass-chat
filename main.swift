@@ -9,7 +9,7 @@ final class Panel: NSPanel {
     override func constrainFrameRect(_ r: NSRect, to s: NSScreen?) -> NSRect { r }
 }
 
-final class App: NSObject, NSApplicationDelegate, WKUIDelegate, NSWindowDelegate {
+final class App: NSObject, NSApplicationDelegate, WKUIDelegate, NSWindowDelegate, WKScriptMessageHandler {
     var panel: Panel!
     var web: WKWebView!
     var hotKey: EventHotKeyRef?
@@ -31,6 +31,7 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, NSWindowDelegate
 
         let cfg = WKWebViewConfiguration()
         cfg.websiteDataStore = .default() // keeps you logged in between launches
+        cfg.userContentController.add(self, name: "glass") // the page reports finished answers here
         web = WKWebView(frame: .zero, configuration: cfg)
         web.uiDelegate = self
         // Google sign-in refuses embedded browsers, so present as plain Safari.
@@ -172,16 +173,48 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, NSWindowDelegate
           if (r === 'no box') return r;
           // Then send. If ChatGPT is still answering (no Send button yet), keep trying for up to a minute.
           // One timer at a time, so later copies just join the same message instead of piling up senders.
+          // Answers: [data-chatgpt-assistant-response] (text in [data-response-body]); older page versions: [data-message-author-role].
+          const answers = () => document.querySelectorAll('[data-chatgpt-assistant-response], [data-message-author-role="assistant"]');
+          // Once a new answer exists, ChatGPT has stopped (no Stop button, turn marked complete) and the text held still for one tick: hand it to the app.
+          const watchAnswer = (before) => {
+            clearInterval(window.__glassWatch); let last = null, t = 0;
+            window.__glassWatch = setInterval(() => {
+              const turns = document.querySelectorAll('[data-talvt-turn-state]');
+              const lastTurn = turns[turns.length - 1];
+              const busy = document.querySelector('[data-testid="stop-button"], button[aria-label^="Stop"]')
+                || (lastTurn && lastTurn.getAttribute('data-talvt-turn-state') !== 'complete');
+              const msgs = answers();
+              const a = msgs[msgs.length - 1];
+              const text = a ? (a.querySelector('[data-response-body]') || a).innerText.trim() : '';
+              if (!busy && msgs.length > before && text && text === last) {
+                clearInterval(window.__glassWatch); window.webkit.messageHandlers.glass.postMessage(text);
+              }
+              last = text;
+              if (++t > 3600) clearInterval(window.__glassWatch); // give up after 30 minutes
+            }, 500);
+          };
           clearInterval(window.__glassSend); let n = 0;
           window.__glassSend = setInterval(() => {
             const b = document.querySelector('[data-testid="send-button"], #composer-submit-button, button[aria-label^="Send"]');
-            if (b && !b.disabled) { b.click(); clearInterval(window.__glassSend); }
+            if (b && !b.disabled) {
+              const before = answers().length;
+              b.click(); clearInterval(window.__glassSend); watchAnswer(before);
+            }
             else if (++n > 120) clearInterval(window.__glassSend);
           }, 500);
           return r + ' + sending'; })()
         """
         touch()
         web.evaluateJavaScript(js) { r, e in NSLog("GlassChat auto-paste: %@", String(describing: r ?? e)) }
+    }
+
+    // ChatGPT finished answering an auto-sent copy: put the answer on the clipboard.
+    func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
+        guard autoPaste, let text = m.body as? String else { return }
+        let pb = NSPasteboard.general
+        pb.clearContents()
+        pb.setString(text, forType: .string)
+        lastCopy = pb.changeCount // our own copy: don't send it back to ChatGPT
     }
 
     // Below 460pt wide, shrink the page instead of letting it reflow, so everything scales with the window.

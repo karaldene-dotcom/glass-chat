@@ -1,6 +1,6 @@
 # Glass Chat
 
-**A see-through ChatGPT window for your Mac.** Press **Option+A** to show or hide it. Copy any text and it is sent to ChatGPT automatically.
+**A see-through ChatGPT window for your Mac.** Press **Option+A** to show or hide it. Copy any text and it is sent to ChatGPT automatically, and ChatGPT's answer lands on your clipboard.
 
 > **Mac only.** Glass Chat needs macOS 13 (Ventura) or newer. It does not work on Windows, Linux, iPhone or iPad.
 >
@@ -11,6 +11,7 @@
 - **See-through window.** It starts at 20% opacity and floats above your other windows, on every desktop.
 - **Option+A** shows and hides it from any app.
 - **Auto-send copies.** Copy text anywhere (⌘C) and Glass Chat puts it in ChatGPT's message box and sends it, even while the window is hidden. **Option+Shift+A** turns this on and off. You hear a "tink" when it turns on and a "bottle" sound when it turns off.
+- **Answer to clipboard.** When ChatGPT finishes answering text you copied, the answer is put on your clipboard, ready to paste with ⌘V. (Plain text: list numbers and bullet points are left out.)
 - **Scales with the window.** Make it small and everything inside shrinks to fit instead of getting cramped.
 - **Remembers your spot.** Put it in a corner and it stays there, even after a restart.
 - **Remembers your chat for 3 hours.** Come back within 3 hours and you're in the same chat. After 3 hours unused, you get a fresh one.
@@ -47,7 +48,7 @@ The app is built on your own Mac and saved to the Applications folder in your ho
 | Keys | What it does |
 |---|---|
 | **Option+A** | Show / hide Glass Chat (anywhere) |
-| **Option+Shift+A** | Turn auto-send of copied text on / off (anywhere) |
+| **Option+Shift+A** | Turn auto-send (and answer-to-clipboard) on / off (anywhere) |
 | **⌘[** / **⌘]** | More see-through / more solid (from 20% to fully solid) |
 | **⌘W** | Hide (keeps the chat) |
 | Red close button | Ends the chat. Next time starts fresh. |
