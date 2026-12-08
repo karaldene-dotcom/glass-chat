@@ -158,7 +158,13 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, NSWindowDelegate
         return w
     }()
 
-    func updateDot() { if autoPaste { dot.orderFrontRegardless() } else { dot.orderOut(nil) } }
+    var answering = false // blue dot from sending a copy until its answer is on the clipboard
+
+    func updateDot() {
+        guard autoPaste else { dot.orderOut(nil); return }
+        dot.contentView?.layer?.backgroundColor = (answering ? NSColor.systemBlue : NSColor.systemGreen).withAlphaComponent(0.6).cgColor
+        dot.orderFrontRegardless()
+    }
 
     func toggleAutoPaste() {
         autoPaste.toggle()
@@ -220,7 +226,7 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, NSWindowDelegate
                 clearInterval(window.__glassWatch); window.webkit.messageHandlers.glass.postMessage(text);
               }
               last = text;
-              if (++t > 3600) clearInterval(window.__glassWatch); // give up after 30 minutes
+              if (++t > 3600) { clearInterval(window.__glassWatch); window.webkit.messageHandlers.glass.postMessage(''); } // give up after 30 minutes
             }, 500);
           };
           clearInterval(window.__glassSend); let n = 0;
@@ -230,17 +236,25 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, NSWindowDelegate
               const before = answers().length;
               b.click(); clearInterval(window.__glassSend); watchAnswer(before);
             }
-            else if (++n > 120) clearInterval(window.__glassSend);
+            else if (++n > 120) { clearInterval(window.__glassSend); window.webkit.messageHandlers.glass.postMessage(''); } // couldn't send
           }, 500);
           return r + ' + sending'; })()
         """
         touch()
-        web.evaluateJavaScript(js) { r, e in NSLog("GlassChat auto-paste: %@", String(describing: r ?? e)) }
+        answering = true
+        updateDot()
+        web.evaluateJavaScript(js) { [weak self] r, e in
+            NSLog("GlassChat auto-paste: %@", String(describing: r ?? e))
+            if (r as? String) == "no box" || e != nil { self?.answering = false; self?.updateDot() } // nothing was sent
+        }
     }
 
     // ChatGPT finished answering an auto-sent copy: put the answer on the clipboard.
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
-        guard autoPaste, let text = m.body as? String else { return }
+        answering = false
+        updateDot()
+        // An empty message means the page gave up (couldn't send, or no answer in 30 minutes).
+        guard autoPaste, let text = m.body as? String, !text.isEmpty else { return }
         let pb = NSPasteboard.general
         pb.clearContents()
         pb.setString(text, forType: .string)

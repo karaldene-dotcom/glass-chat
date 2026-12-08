@@ -10,7 +10,7 @@
 
 - **See-through window.** It starts at 20% opacity and floats above your other windows, on every desktop.
 - **Option+A** shows and hides it from any app.
-- **Auto-send copies.** Copy text anywhere (⌘C) and Glass Chat puts it in ChatGPT's message box and sends it, even while the window is hidden. **Option+T** turns this on and off. While it's on, a tiny faint green dot sits in the bottom-right corner of your screen. You hear a "tink" when it turns on and a "bottle" sound when it turns off.
+- **Auto-send copies.** Copy text anywhere (⌘C) and Glass Chat puts it in ChatGPT's message box and sends it, even while the window is hidden. **Option+T** turns this on and off. While it's on, a tiny faint dot sits in the bottom-right corner of your screen: **green** when ready, **blue** while ChatGPT is answering (paste once it's green again). You hear a "tink" when it turns on and a "bottle" sound when it turns off.
 - **Answer to clipboard.** When ChatGPT finishes answering text you copied, the answer is put on your clipboard, ready to paste with ⌘V. (Plain text: list numbers and bullet points are left out.)
 - **Scales with the window.** Make it small and everything inside shrinks to fit instead of getting cramped.
 - **Remembers your spot.** Put it in a corner and it stays there, even after a restart.
@@ -48,7 +48,7 @@ The app is built on your own Mac and saved to the Applications folder in your ho
 | Keys | What it does |
 |---|---|
 | **Option+A** | Show / hide Glass Chat (anywhere) |
-| **Option+T** | Turn auto-send (and answer-to-clipboard) on / off (anywhere). A faint green dot in the bottom-right corner of the screen means it's on. |
+| **Option+T** | Turn auto-send (and answer-to-clipboard) on / off (anywhere). A faint dot in the bottom-right corner means it's on: green = ready, blue = ChatGPT is answering. |
 | **⌘[** / **⌘]** | More see-through / more solid (from 20% to fully solid) |
 | **⌘W** | Hide (keeps the chat) |
 | Red close button | Ends the chat. Next time starts fresh. |
