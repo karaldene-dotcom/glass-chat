@@ -63,6 +63,7 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, NSWindowDelegate
         windowDidResize(Notification(name: NSWindow.didResizeNotification))
 
         registerHotKey()
+        updateDot()
         // macOS has no "clipboard changed" event, so check twice a second (cheap: just compares a counter).
         Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { _ in (NSApp.delegate as? App)?.checkClipboard() }
         show()
@@ -79,8 +80,8 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, NSWindowDelegate
             if id.id == 2 { app?.toggleAutoPaste() } else { app?.toggle() }
             return noErr
         }, 1, &spec, nil, nil)
-        // Option+Shift+A turns auto-paste on/off.
-        RegisterEventHotKey(UInt32(kVK_ANSI_A), UInt32(optionKey | shiftKey),
+        // Option+T turns auto-paste (and answer-to-clipboard) on/off.
+        RegisterEventHotKey(UInt32(kVK_ANSI_T), UInt32(optionKey),
                             EventHotKeyID(signature: 0x474C4153, id: 2),
                             GetApplicationEventTarget(), 0, &autoPasteKey)
         let status = RegisterEventHotKey(UInt32(kVK_ANSI_A), UInt32(optionKey),
@@ -136,8 +137,32 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, NSWindowDelegate
 
     @objc func reload() { web.reload() }
 
+    // Faint green dot in the screen's bottom-right corner while auto-paste is on. Clicks pass through it.
+    // shortcut: placed once on the main screen at launch; doesn't follow display changes until relaunch.
+    lazy var dot: NSWindow = {
+        let size: CGFloat = 6
+        let screen = (NSScreen.screens.first ?? NSScreen.main!).frame
+        let w = NSWindow(contentRect: NSRect(x: screen.maxX - size - 4, y: screen.minY + 4, width: size, height: size),
+                         styleMask: .borderless, backing: .buffered, defer: false)
+        w.isOpaque = false
+        w.backgroundColor = .clear
+        w.hasShadow = false
+        w.ignoresMouseEvents = true
+        w.level = .statusBar
+        w.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
+        let v = NSView(frame: NSRect(x: 0, y: 0, width: size, height: size))
+        v.wantsLayer = true
+        v.layer?.cornerRadius = size / 2
+        v.layer?.backgroundColor = NSColor.systemGreen.withAlphaComponent(0.6).cgColor
+        w.contentView = v
+        return w
+    }()
+
+    func updateDot() { if autoPaste { dot.orderFrontRegardless() } else { dot.orderOut(nil) } }
+
     func toggleAutoPaste() {
         autoPaste.toggle()
+        updateDot()
         UserDefaults.standard.set(autoPaste, forKey: "autoPaste")
         lastCopy = NSPasteboard.general.changeCount // don't send what was copied while it was off
         NSSound(named: autoPaste ? "Tink" : "Bottle")?.play() // audible, since the window may be hidden
