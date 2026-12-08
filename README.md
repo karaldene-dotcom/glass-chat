@@ -82,7 +82,12 @@ The ⌘ shortcuts work while the Glass Chat window is selected.
 
 **"Option+A is taken."** The ChatGPT desktop app may already use Option+A for its own small window. Either pick a different shortcut from the Glass Chat menu bar icon → Shortcuts, or open the ChatGPT app → Settings and clear its launcher shortcut, then quit Glass Chat (menu bar icon → Quit) and open it again from your Applications folder.
 
-**Copied text doesn't show up.** Check auto-send is on: press Option+T and listen for the "tink". If macOS asks whether Glass Chat may paste from other apps, click **Allow**.
+**Copied text doesn't get sent.**
+1. Make sure you have the latest version: `cd ~/glass-chat && git pull && ./install.sh`. Versions before December 8, 2026 only worked when ChatGPT was in English.
+2. Check auto-send is on: the faint green dot is in the bottom-right corner of the screen, and the menu bar icon shows a checkmark next to **Auto-Send Copies**. Option+T switches it (listen for the "tink").
+3. Copy from another app. Text copied inside Glass Chat itself is ignored on purpose.
+4. If macOS asks whether Glass Chat may paste from other apps, click **Allow**. If you clicked Don't Allow earlier, change it in System Settings → Privacy & Security → Paste from Other Apps (if your macOS has that setting).
+5. Restart Glass Chat: menu bar icon → **Quit Glass Chat**, then open **Glass Chat** from the Applications folder in your home folder.
 
 **I can't see the window.** At 20% it's faint, and at 0% it's invisible. Drag the Opacity slider in the menu bar icon up, or press Option+A and then ⌘] a few times.
 

@@ -363,7 +363,8 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, NSWindowDelegate
         (() => {
           // After "New chat" the page keeps a hidden 0x0 copy of the old box/button, so only use ones that are actually on the page.
           const shown = sel => [...document.querySelectorAll(sel)].find(e => e.getBoundingClientRect().width > 0);
-          const r = (() => { const el = shown('#prompt-textarea, .ProseMirror[contenteditable=true], textarea[name=prompt]');
+          const box = shown('#prompt-textarea, .ProseMirror[contenteditable=true], textarea[name=prompt]');
+          const r = (() => { const el = box;
           if (!el) return 'no box';
           const isTA = el.tagName === 'TEXTAREA';
           const t = ((isTA ? el.value : el.innerText).trim() ? '\\n\\n' : '') + \(literal);
@@ -403,7 +404,10 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, NSWindowDelegate
           };
           clearInterval(window.__glassSend); let n = 0;
           window.__glassSend = setInterval(() => {
-            const b = shown('[data-testid="send-button"], #composer-submit-button, button[aria-label^="Send"]');
+            // The box's own form submit button works in every ChatGPT language; the labels are fallbacks for older page versions.
+            const form = box && box.closest('form');
+            const b = (form && [...form.querySelectorAll('button[type=submit]')].find(x => x.getBoundingClientRect().width > 0))
+              || shown('[data-testid="send-button"], #composer-submit-button, button[aria-label^="Send"]');
             if (b && !b.disabled) {
               const before = answers().length;
               b.click(); clearInterval(window.__glassSend); watchAnswer(before);
