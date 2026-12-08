@@ -166,7 +166,17 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, NSWindowDelegate
         submenu("Shortcuts", keys)
 
         m.addItem(.separator())
+        add("Restart Glass Chat", #selector(restart), to: m)
         add("Quit Glass Chat", #selector(NSApplication.terminate(_:)), to: m).target = NSApp
+    }
+
+    // Quit, and have a tiny shell reopen the app a second later (after this copy is gone, so macOS starts a fresh one).
+    @objc func restart() {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/bin/sh")
+        p.arguments = ["-c", "sleep 1; /usr/bin/open \"$0\"", Bundle.main.bundlePath]
+        try? p.run()
+        NSApp.terminate(nil)
     }
 
     @objc func menuShowHide() { if panel.isVisible { hide() } else { show() } }

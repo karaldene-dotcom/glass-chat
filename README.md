@@ -54,6 +54,7 @@ Glass Chat puts a small speech-bubble icon in the menu bar (top right of your sc
 - Change the **Shortcuts**: click one, then press the keys you want. That can be a combination like ⌥A, or **one key on its own** like F5. If you pick a typing key on its own (a letter, Space…) Glass Chat asks first, because that key would stop typing in other apps. If another app already uses the keys, Glass Chat tells you and keeps the old shortcut. **Reset to ⌥A and ⌥T** puts the originals back.
 
   On a MacBook, the F keys control brightness, volume and so on by default. Hold **fn** while pressing one, or turn on System Settings → Keyboard → Keyboard Shortcuts → Function Keys → "Use F1, F2, etc. keys as standard function keys".
+- **Restart** Glass Chat (quits and reopens it, if something seems stuck)
 - **Quit** Glass Chat
 
 ## Shortcuts
@@ -87,7 +88,7 @@ The ⌘ shortcuts work while the Glass Chat window is selected.
 2. Check auto-send is on: the faint green dot is in the bottom-right corner of the screen, and the menu bar icon shows a checkmark next to **Auto-Send Copies**. Option+T switches it (listen for the "tink").
 3. Copy from another app. Text copied inside Glass Chat itself is ignored on purpose.
 4. If macOS asks whether Glass Chat may paste from other apps, click **Allow**. If you clicked Don't Allow earlier, change it in System Settings → Privacy & Security → Paste from Other Apps (if your macOS has that setting).
-5. Restart Glass Chat: menu bar icon → **Quit Glass Chat**, then open **Glass Chat** from the Applications folder in your home folder.
+5. Restart Glass Chat: menu bar icon → **Restart Glass Chat**.
 
 **I can't see the window.** At 20% it's faint, and at 0% it's invisible. Drag the Opacity slider in the menu bar icon up, or press Option+A and then ⌘] a few times.
 
