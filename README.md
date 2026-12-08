@@ -50,7 +50,7 @@ Glass Chat puts a small speech-bubble icon in the menu bar (top right of your sc
 - Show or hide Glass Chat
 - Turn **Auto-Send Copies** on or off (a checkmark shows it's on)
 - Start a **New Chat**
-- Drag the **Opacity** slider, from 20% to fully solid. The window changes as you drag.
+- Drag the **Opacity** slider, from 0% (invisible) to 100% (fully solid). The window changes as you drag. At 0% clicks go straight through the window.
 - Change the **Shortcuts**: click one, then press the keys you want (use ⌥ Option, ⌃ Control or ⌘ Command with a key). If another app already uses those keys, Glass Chat tells you and keeps the old shortcut. **Reset to ⌥A and ⌥T** puts the originals back.
 - **Quit** Glass Chat
 
@@ -62,7 +62,7 @@ These are the defaults; you can change the first two from the menu bar icon.
 |---|---|
 | **Option+A** | Show / hide Glass Chat (anywhere) |
 | **Option+T** | Turn auto-send (and answer-to-clipboard) on / off (anywhere). A faint dot in the bottom-right corner means it's on: green = ready, blue = ChatGPT is answering. |
-| **⌘[** / **⌘]** | More see-through / more solid (from 20% to fully solid) |
+| **⌘[** / **⌘]** | More see-through / more solid (0% to 100%) |
 | **⌘W** | Hide (keeps the chat) |
 | Red close button | Ends the chat. Next time starts fresh. |
 | **⌘R** | Reload |
@@ -82,7 +82,7 @@ The ⌘ shortcuts work while the Glass Chat window is selected.
 
 **Copied text doesn't show up.** Check auto-send is on: press Option+T and listen for the "tink". If macOS asks whether Glass Chat may paste from other apps, click **Allow**.
 
-**I can't see the window.** At 20% it's faint. Press Option+A, then ⌘] a few times.
+**I can't see the window.** At 20% it's faint, and at 0% it's invisible. Drag the Opacity slider in the menu bar icon up, or press Option+A and then ⌘] a few times.
 
 ## Update
 

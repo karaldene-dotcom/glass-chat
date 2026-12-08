@@ -58,7 +58,7 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, NSWindowDelegate
         panel.hidesOnDeactivate = false
         panel.isReleasedWhenClosed = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-        panel.alphaValue = UserDefaults.standard.object(forKey: "opacity") as? CGFloat ?? 0.2
+        applyOpacity(UserDefaults.standard.object(forKey: "opacity") as? CGFloat ?? 0.2)
         // Own save/restore: macOS's autosave pushes the window above the Dock on relaunch.
         if let f = UserDefaults.standard.string(forKey: "frame") { panel.setFrame(NSRectFromString(f), display: false) }
         else { panel.center() }
@@ -145,7 +145,7 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, NSWindowDelegate
         let label = NSTextField(labelWithString: "")
         label.frame = NSRect(x: 20, y: 25, width: 200, height: 16)
         label.font = .menuFont(ofSize: 0)
-        let slider = NSSlider(value: Double(panel.alphaValue), minValue: 0.2, maxValue: 1.0,
+        let slider = NSSlider(value: Double(panel.alphaValue), minValue: 0.0, maxValue: 1.0,
                               target: self, action: #selector(opacitySlid(_:)))
         slider.frame = NSRect(x: 18, y: 4, width: 194, height: 20)
         slider.isContinuous = true
@@ -185,7 +185,8 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, NSWindowDelegate
     }
 
     func applyOpacity(_ a: CGFloat) {
-        panel.alphaValue = min(1.0, max(0.2, a))
+        panel.alphaValue = min(1.0, max(0.0, a))
+        panel.ignoresMouseEvents = panel.alphaValue == 0 // an invisible window shouldn't block clicks on what's underneath
         UserDefaults.standard.set(Double(panel.alphaValue), forKey: "opacity")
     }
 
