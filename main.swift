@@ -197,27 +197,36 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, NSWindowDelegate
         hotKeys = [:]
         let alert = NSAlert()
         alert.messageText = id == 1 ? "New shortcut to show / hide Glass Chat" : "New shortcut to turn auto-send on / off"
-        alert.informativeText = "Press the keys now. Use ⌥ Option, ⌃ Control or ⌘ Command together with a key. Esc cancels."
+        alert.informativeText = "Press the keys now: one key on its own (like F5) or a combination (like ⌥A). Esc cancels."
         alert.addButton(withTitle: "Cancel")
         var picked: Shortcut?
         let monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { e in
             if e.keyCode == UInt16(kVK_Escape) { NSApp.stopModal(); return nil }
             let f = e.modifierFlags.intersection([.command, .option, .control, .shift])
-            guard !f.intersection([.command, .option, .control]).isEmpty,
-                  let ch = e.charactersIgnoringModifiers, !ch.isEmpty else { NSSound.beep(); return nil }
+            guard let name = App.keyNames[Int(e.keyCode)] ?? e.charactersIgnoringModifiers.map({ $0.uppercased() }),
+                  !name.isEmpty else { NSSound.beep(); return nil }
             var mods = 0, label = ""
             if f.contains(.control) { mods |= controlKey; label += "⌃" }
             if f.contains(.option) { mods |= optionKey; label += "⌥" }
             if f.contains(.shift) { mods |= shiftKey; label += "⇧" }
             if f.contains(.command) { mods |= cmdKey; label += "⌘" }
-            label += ch == " " ? "Space" : ch.uppercased()
-            picked = Shortcut(code: UInt32(e.keyCode), mods: UInt32(mods), label: label)
+            picked = Shortcut(code: UInt32(e.keyCode), mods: UInt32(mods), label: label + name)
             NSApp.stopModal()
             return nil
         }
         NSApp.activate(ignoringOtherApps: true)
         alert.runModal()
         if let monitor { NSEvent.removeMonitor(monitor) }
+
+        // A typing key on its own (a letter, Space...) would stop that key from typing anywhere else, so ask first.
+        if let p = picked, p.mods == 0, !App.safeAlone.contains(Int(p.code)) {
+            let a = NSAlert()
+            a.messageText = "Use \(p.label) on its own?"
+            a.informativeText = "While Glass Chat is running, pressing \(p.label) in any app will show or hide Glass Chat instead of typing it. Keys like F5 or F6 don't have this problem."
+            a.addButton(withTitle: "Use \(p.label)")
+            a.addButton(withTitle: "Cancel")
+            if a.runModal() != .alertFirstButtonReturn { picked = nil }
+        }
 
         if let p = picked {
             let other = shortcut(id == 1 ? 2 : 1)
@@ -234,6 +243,20 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, NSWindowDelegate
         }
         register(1); register(2)
     }
+
+    // Names for keys whose characters aren't printable, so the menu can show them.
+    static let keyNames: [Int: String] = [
+        kVK_F1: "F1", kVK_F2: "F2", kVK_F3: "F3", kVK_F4: "F4", kVK_F5: "F5", kVK_F6: "F6", kVK_F7: "F7",
+        kVK_F8: "F8", kVK_F9: "F9", kVK_F10: "F10", kVK_F11: "F11", kVK_F12: "F12", kVK_F13: "F13",
+        kVK_F14: "F14", kVK_F15: "F15", kVK_F16: "F16", kVK_F17: "F17", kVK_F18: "F18", kVK_F19: "F19", kVK_F20: "F20",
+        kVK_Home: "Home", kVK_End: "End", kVK_PageUp: "Page Up", kVK_PageDown: "Page Down", kVK_Help: "Help",
+        kVK_ForwardDelete: "⌦", kVK_Delete: "⌫", kVK_Return: "↩", kVK_Tab: "⇥", kVK_Space: "Space",
+        kVK_LeftArrow: "←", kVK_RightArrow: "→", kVK_UpArrow: "↑", kVK_DownArrow: "↓",
+    ]
+    // Keys that don't type anything, so they're fine as a shortcut on their own.
+    static let safeAlone: Set<Int> = [kVK_F1, kVK_F2, kVK_F3, kVK_F4, kVK_F5, kVK_F6, kVK_F7, kVK_F8, kVK_F9, kVK_F10,
+        kVK_F11, kVK_F12, kVK_F13, kVK_F14, kVK_F15, kVK_F16, kVK_F17, kVK_F18, kVK_F19, kVK_F20,
+        kVK_Home, kVK_End, kVK_PageUp, kVK_PageDown, kVK_Help]
 
     @objc func resetShortcuts() {
         save(nil, for: 1); save(nil, for: 2)
