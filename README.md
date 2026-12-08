@@ -50,7 +50,7 @@ Glass Chat puts a small speech-bubble icon in the menu bar (top right of your sc
 - Show or hide Glass Chat
 - Turn **Auto-Send Copies** on or off (a checkmark shows it's on)
 - Start a **New Chat**
-- Set the **Opacity**: 20%, 40%, 60%, 80% or 100%
+- Drag the **Opacity** slider, from 20% to fully solid. The window changes as you drag.
 - Change the **Shortcuts**: click one, then press the keys you want (use ⌥ Option, ⌃ Control or ⌘ Command with a key). If another app already uses those keys, Glass Chat tells you and keeps the old shortcut. **Reset to ⌥A and ⌥T** puts the originals back.
 - **Quit** Glass Chat
 

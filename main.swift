@@ -140,10 +140,23 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, NSWindowDelegate
         add("New Chat", #selector(newChat), to: m)
         m.addItem(.separator())
 
-        let opacity = NSMenu()
-        let now = Int((panel.alphaValue * 100).rounded())
-        for p in [20, 40, 60, 80, 100] { add("\(p)%", #selector(setOpacity(_:)), tag: p, on: abs(now - p) < 3, to: opacity) }
-        submenu("Opacity", opacity)
+        // Opacity slider right in the menu; the window changes live while you drag.
+        let box = NSView(frame: NSRect(x: 0, y: 0, width: 230, height: 46))
+        let label = NSTextField(labelWithString: "")
+        label.frame = NSRect(x: 20, y: 25, width: 200, height: 16)
+        label.font = .menuFont(ofSize: 0)
+        let slider = NSSlider(value: Double(panel.alphaValue), minValue: 0.2, maxValue: 1.0,
+                              target: self, action: #selector(opacitySlid(_:)))
+        slider.frame = NSRect(x: 18, y: 4, width: 194, height: 20)
+        slider.isContinuous = true
+        slider.setAccessibilityLabel("Opacity")
+        box.addSubview(label)
+        box.addSubview(slider)
+        opacityLabel = label
+        updateOpacityLabel()
+        let opacityItem = NSMenuItem()
+        opacityItem.view = box
+        m.addItem(opacityItem)
 
         let keys = NSMenu()
         add("Show / Hide: \(shortcut(1).label)  — Change…", #selector(changeShortcut(_:)), tag: 1, to: keys)
@@ -163,7 +176,13 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, NSWindowDelegate
         show()
     }
 
-    @objc func setOpacity(_ sender: NSMenuItem) { applyOpacity(CGFloat(sender.tag) / 100) }
+    weak var opacityLabel: NSTextField?
+    func updateOpacityLabel() { opacityLabel?.stringValue = "Opacity: \(Int((panel.alphaValue * 100).rounded()))%" }
+
+    @objc func opacitySlid(_ sender: NSSlider) {
+        applyOpacity(CGFloat(sender.doubleValue))
+        updateOpacityLabel()
+    }
 
     func applyOpacity(_ a: CGFloat) {
         panel.alphaValue = min(1.0, max(0.2, a))
