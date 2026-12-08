@@ -9,11 +9,14 @@ final class Panel: NSPanel {
     override func constrainFrameRect(_ r: NSRect, to s: NSScreen?) -> NSRect { r }
 }
 
-final class App: NSObject, NSApplicationDelegate, WKUIDelegate, NSWindowDelegate, WKScriptMessageHandler {
+// A global shortcut as Carbon wants it, plus how to show it in the menu.
+struct Shortcut: Equatable { var code: UInt32; var mods: UInt32; var label: String }
+
+final class App: NSObject, NSApplicationDelegate, WKUIDelegate, NSWindowDelegate, WKScriptMessageHandler, NSMenuDelegate {
     var panel: Panel!
     var web: WKWebView!
-    var hotKey: EventHotKeyRef?
-    var autoPasteKey: EventHotKeyRef?
+    var hotKeys: [UInt32: EventHotKeyRef] = [:] // 1 = show/hide, 2 = auto-send on/off
+    var statusItem: NSStatusItem!
     var autoPaste = UserDefaults.standard.object(forKey: "autoPaste") as? Bool ?? true
     var popups: [NSWindow] = []
     var savedFrame: NSRect?
@@ -64,12 +67,44 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, NSWindowDelegate
 
         registerHotKey()
         updateDot()
+        statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        statusItem.button?.image = NSImage(systemSymbolName: "bubble.left", accessibilityDescription: "Glass Chat")
+        statusItem.menu = NSMenu()
+        statusItem.menu?.delegate = self // filled in menuNeedsUpdate, so checkmarks and labels are always current
         // macOS has no "clipboard changed" event, so check twice a second (cheap: just compares a counter).
         Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { _ in (NSApp.delegate as? App)?.checkClipboard() }
         show()
     }
 
-    // Option+A, same as ChatGPT's own launcher.
+    let defaultShortcuts: [UInt32: Shortcut] = [
+        1: Shortcut(code: UInt32(kVK_ANSI_A), mods: UInt32(optionKey), label: "⌥A"), // same as ChatGPT's own launcher
+        2: Shortcut(code: UInt32(kVK_ANSI_T), mods: UInt32(optionKey), label: "⌥T"),
+    ]
+
+    func shortcut(_ id: UInt32) -> Shortcut {
+        if let d = UserDefaults.standard.dictionary(forKey: "shortcut\(id)"),
+           let c = d["code"] as? Int, let m = d["mods"] as? Int, let l = d["label"] as? String {
+            return Shortcut(code: UInt32(c), mods: UInt32(m), label: l)
+        }
+        return defaultShortcuts[id]!
+    }
+
+    func save(_ s: Shortcut?, for id: UInt32) {
+        guard let s else { UserDefaults.standard.removeObject(forKey: "shortcut\(id)"); return }
+        UserDefaults.standard.set(["code": Int(s.code), "mods": Int(s.mods), "label": s.label], forKey: "shortcut\(id)")
+    }
+
+    // (Re)register one global shortcut. False if another app already owns that key combination.
+    @discardableResult func register(_ id: UInt32) -> Bool {
+        if let old = hotKeys.removeValue(forKey: id) { UnregisterEventHotKey(old) }
+        let s = shortcut(id)
+        var ref: EventHotKeyRef?
+        guard RegisterEventHotKey(s.code, s.mods, EventHotKeyID(signature: 0x474C4153, id: id),
+                                  GetApplicationEventTarget(), 0, &ref) == noErr, let ref else { return false }
+        hotKeys[id] = ref
+        return true
+    }
+
     func registerHotKey() {
         var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
         InstallEventHandler(GetApplicationEventTarget(), { _, event, _ in
@@ -80,19 +115,117 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, NSWindowDelegate
             if id.id == 2 { app?.toggleAutoPaste() } else { app?.toggle() }
             return noErr
         }, 1, &spec, nil, nil)
-        // Option+T turns auto-paste (and answer-to-clipboard) on/off.
-        RegisterEventHotKey(UInt32(kVK_ANSI_T), UInt32(optionKey),
-                            EventHotKeyID(signature: 0x474C4153, id: 2),
-                            GetApplicationEventTarget(), 0, &autoPasteKey)
-        let status = RegisterEventHotKey(UInt32(kVK_ANSI_A), UInt32(optionKey),
-                                         EventHotKeyID(signature: 0x474C4153, id: 1),
-                                         GetApplicationEventTarget(), 0, &hotKey)
-        if status != noErr {
+        register(2)
+        if !register(1) {
             let a = NSAlert()
-            a.messageText = "Option+A is taken"
-            a.informativeText = "Another app (probably ChatGPT) already uses Option+A. Turn off its launcher shortcut in ChatGPT > Settings, then reopen Glass Chat."
+            a.messageText = "\(shortcut(1).label) is taken"
+            a.informativeText = "Another app (probably ChatGPT) already uses \(shortcut(1).label). Pick a different shortcut from the Glass Chat icon in the menu bar → Shortcuts, or turn off ChatGPT's launcher shortcut in ChatGPT → Settings."
             a.runModal()
         }
+    }
+
+    // Menu bar menu: rebuilt each time it opens.
+    func menuNeedsUpdate(_ m: NSMenu) {
+        guard m === statusItem.menu else { return }
+        m.removeAllItems()
+        @discardableResult func add(_ title: String, _ action: Selector?, tag: Int = 0, on: Bool = false, to menu: NSMenu) -> NSMenuItem {
+            let i = NSMenuItem(title: title, action: action, keyEquivalent: "")
+            i.target = self; i.tag = tag; i.state = on ? .on : .off
+            menu.addItem(i); return i
+        }
+        func submenu(_ title: String, _ sub: NSMenu) { let i = NSMenuItem(title: title, action: nil, keyEquivalent: ""); i.submenu = sub; m.addItem(i) }
+
+        add("\(panel.isVisible ? "Hide" : "Show") Glass Chat (\(shortcut(1).label))", #selector(menuShowHide), to: m)
+        add("Auto-Send Copies (\(shortcut(2).label))", #selector(toggleAutoPaste), on: autoPaste, to: m)
+        add("New Chat", #selector(newChat), to: m)
+        m.addItem(.separator())
+
+        let opacity = NSMenu()
+        let now = Int((panel.alphaValue * 100).rounded())
+        for p in [20, 40, 60, 80, 100] { add("\(p)%", #selector(setOpacity(_:)), tag: p, on: abs(now - p) < 3, to: opacity) }
+        submenu("Opacity", opacity)
+
+        let keys = NSMenu()
+        add("Show / Hide: \(shortcut(1).label)  — Change…", #selector(changeShortcut(_:)), tag: 1, to: keys)
+        add("Auto-Send On / Off: \(shortcut(2).label)  — Change…", #selector(changeShortcut(_:)), tag: 2, to: keys)
+        keys.addItem(.separator())
+        add("Reset to ⌥A and ⌥T", #selector(resetShortcuts), to: keys)
+        submenu("Shortcuts", keys)
+
+        m.addItem(.separator())
+        add("Quit Glass Chat", #selector(NSApplication.terminate(_:)), to: m).target = NSApp
+    }
+
+    @objc func menuShowHide() { if panel.isVisible { hide() } else { show() } }
+
+    @objc func newChat() {
+        web.load(URLRequest(url: home))
+        show()
+    }
+
+    @objc func setOpacity(_ sender: NSMenuItem) { applyOpacity(CGFloat(sender.tag) / 100) }
+
+    func applyOpacity(_ a: CGFloat) {
+        panel.alphaValue = min(1.0, max(0.2, a))
+        UserDefaults.standard.set(Double(panel.alphaValue), forKey: "opacity")
+    }
+
+    // Ask for a new key combination. Our own shortcuts are switched off while asking, so pressing the current ones records them.
+    @objc func changeShortcut(_ sender: NSMenuItem) {
+        let id = UInt32(sender.tag)
+        hotKeys.values.forEach { UnregisterEventHotKey($0) }
+        hotKeys = [:]
+        let alert = NSAlert()
+        alert.messageText = id == 1 ? "New shortcut to show / hide Glass Chat" : "New shortcut to turn auto-send on / off"
+        alert.informativeText = "Press the keys now. Use ⌥ Option, ⌃ Control or ⌘ Command together with a key. Esc cancels."
+        alert.addButton(withTitle: "Cancel")
+        var picked: Shortcut?
+        let monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { e in
+            if e.keyCode == UInt16(kVK_Escape) { NSApp.stopModal(); return nil }
+            let f = e.modifierFlags.intersection([.command, .option, .control, .shift])
+            guard !f.intersection([.command, .option, .control]).isEmpty,
+                  let ch = e.charactersIgnoringModifiers, !ch.isEmpty else { NSSound.beep(); return nil }
+            var mods = 0, label = ""
+            if f.contains(.control) { mods |= controlKey; label += "⌃" }
+            if f.contains(.option) { mods |= optionKey; label += "⌥" }
+            if f.contains(.shift) { mods |= shiftKey; label += "⇧" }
+            if f.contains(.command) { mods |= cmdKey; label += "⌘" }
+            label += ch == " " ? "Space" : ch.uppercased()
+            picked = Shortcut(code: UInt32(e.keyCode), mods: UInt32(mods), label: label)
+            NSApp.stopModal()
+            return nil
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        alert.runModal()
+        if let monitor { NSEvent.removeMonitor(monitor) }
+
+        if let p = picked {
+            let other = shortcut(id == 1 ? 2 : 1)
+            let previous = shortcut(id)
+            if p.code == other.code && p.mods == other.mods {
+                warn("\(p.label) is already Glass Chat's other shortcut.")
+            } else {
+                save(p, for: id)
+                if !register(id) { // taken by another app: keep the old one
+                    save(previous == defaultShortcuts[id]! ? nil : previous, for: id)
+                    warn("\(p.label) is already used by another app. Kept \(previous.label).")
+                }
+            }
+        }
+        register(1); register(2)
+    }
+
+    @objc func resetShortcuts() {
+        save(nil, for: 1); save(nil, for: 2)
+        if !register(1) { warn("⌥A is already used by another app (probably ChatGPT).") }
+        register(2)
+    }
+
+    func warn(_ text: String) {
+        let a = NSAlert()
+        a.messageText = text
+        NSApp.activate(ignoringOtherApps: true)
+        a.runModal()
     }
 
     func show() {
@@ -129,11 +262,7 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, NSWindowDelegate
     }
 
     // tag -1 = more see-through, +1 = more solid
-    @objc func fade(_ sender: NSMenuItem) {
-        let a = min(1.0, max(0.2, panel.alphaValue + CGFloat(sender.tag) * 0.05))
-        panel.alphaValue = a
-        UserDefaults.standard.set(Double(a), forKey: "opacity")
-    }
+    @objc func fade(_ sender: NSMenuItem) { applyOpacity(panel.alphaValue + CGFloat(sender.tag) * 0.05) }
 
     @objc func reload() { web.reload() }
 
@@ -166,7 +295,7 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, NSWindowDelegate
         dot.orderFrontRegardless()
     }
 
-    func toggleAutoPaste() {
+    @objc func toggleAutoPaste() {
         autoPaste.toggle()
         updateDot()
         UserDefaults.standard.set(autoPaste, forKey: "autoPaste")

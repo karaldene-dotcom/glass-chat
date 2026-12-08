@@ -41,9 +41,22 @@ You'll type a few commands into **Terminal**. Copy and paste them; you don't nee
 
 **Downloaded the ZIP instead?** Unzip it, then open Terminal and run `cd ~/Downloads/glass-chat-main && ./install.sh`. Adjust the folder if you unzipped it somewhere else.
 
-The app is built on your own Mac and saved to the Applications folder in your home folder (`~/Applications/Glass Chat.app`). It has no Dock icon; use Option+A.
+The app is built on your own Mac and saved to the Applications folder in your home folder (`~/Applications/Glass Chat.app`). It has no Dock icon: use Option+A or the speech-bubble icon in the menu bar.
+
+## Menu bar icon
+
+Glass Chat puts a small speech-bubble icon in the menu bar (top right of your screen). Click it to:
+
+- Show or hide Glass Chat
+- Turn **Auto-Send Copies** on or off (a checkmark shows it's on)
+- Start a **New Chat**
+- Set the **Opacity**: 20%, 40%, 60%, 80% or 100%
+- Change the **Shortcuts**: click one, then press the keys you want (use ⌥ Option, ⌃ Control or ⌘ Command with a key). If another app already uses those keys, Glass Chat tells you and keeps the old shortcut. **Reset to ⌥A and ⌥T** puts the originals back.
+- **Quit** Glass Chat
 
 ## Shortcuts
+
+These are the defaults; you can change the first two from the menu bar icon.
 
 | Keys | What it does |
 |---|---|
@@ -65,7 +78,7 @@ The ⌘ shortcuts work while the Glass Chat window is selected.
 
 ## Troubleshooting
 
-**"Option+A is taken."** The ChatGPT desktop app may already use Option+A for its own small window. Open the ChatGPT app → Settings, clear or change its launcher shortcut, quit Glass Chat (⌘Q), and open it again from your Applications folder.
+**"Option+A is taken."** The ChatGPT desktop app may already use Option+A for its own small window. Either pick a different shortcut from the Glass Chat menu bar icon → Shortcuts, or open the ChatGPT app → Settings and clear its launcher shortcut, then quit Glass Chat (menu bar icon → Quit) and open it again from your Applications folder.
 
 **Copied text doesn't show up.** Check auto-send is on: press Option+T and listen for the "tink". If macOS asks whether Glass Chat may paste from other apps, click **Allow**.
 
