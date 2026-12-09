@@ -10,7 +10,7 @@
 
 - **See-through window.** It starts at 20% opacity and floats above your other windows, on every desktop.
 - **Option+A** shows and hides it from any app.
-- **Auto-send copies.** Copy text anywhere (⌘C) and Glass Chat puts it in ChatGPT's message box and sends it, even while the window is hidden. **Option+T** turns this on and off. While it's on, a tiny faint dot sits in the bottom-right corner of your screen: **green** when ready, **blue** while ChatGPT is answering (paste once it's green again). You hear a "tink" when it turns on and a "bottle" sound when it turns off.
+- **Auto-send copies.** Copy text anywhere (⌘C) and Glass Chat puts it in ChatGPT's message box and sends it, even while the window is hidden. **Option+T** turns this on and off. A tiny faint dot always sits in the bottom-right corner of your screen: **green** when ready, **blue** while ChatGPT is answering (paste once it's green again), **gray** when auto-send is off. You hear a "tink" when it turns on and a "bottle" sound when it turns off.
 - **Answer to clipboard.** When ChatGPT finishes answering text you copied, the answer is put on your clipboard, ready to paste with ⌘V. (Plain text: list numbers and bullet points are left out.)
 - **Scales with the window.** Make it small and everything inside shrinks to fit instead of getting cramped.
 - **Remembers your spot.** Put it in a corner and it stays there, even after a restart.
@@ -64,7 +64,7 @@ These are the defaults; you can change the first two from the menu bar icon.
 | Keys | What it does |
 |---|---|
 | **Option+A** | Show / hide Glass Chat (anywhere) |
-| **Option+T** | Turn auto-send (and answer-to-clipboard) on / off (anywhere). A faint dot in the bottom-right corner means it's on: green = ready, blue = ChatGPT is answering. |
+| **Option+T** | Turn auto-send (and answer-to-clipboard) on / off (anywhere). The faint dot in the bottom-right corner shows it: green = ready, blue = ChatGPT is answering, gray = off. |
 | **⌘[** / **⌘]** | More see-through / more solid (0% to 100%) |
 | **⌘W** | Hide (keeps the chat) |
 | Red close button | Ends the chat. Next time starts fresh. |
@@ -84,8 +84,8 @@ The ⌘ shortcuts work while the Glass Chat window is selected.
 **"Option+A is taken."** The ChatGPT desktop app may already use Option+A for its own small window. Either pick a different shortcut from the Glass Chat menu bar icon → Shortcuts, or open the ChatGPT app → Settings and clear its launcher shortcut, then quit Glass Chat (menu bar icon → Quit) and open it again from your Applications folder.
 
 **Copied text doesn't get sent.**
-1. Make sure you have the latest version: `cd ~/glass-chat && git pull && ./install.sh`. Versions before December 8, 2026 only worked when ChatGPT was in English.
-2. Check auto-send is on: the faint green dot is in the bottom-right corner of the screen, and the menu bar icon shows a checkmark next to **Auto-Send Copies**. Option+T switches it (listen for the "tink").
+1. Make sure you have the latest version: `cd ~/glass-chat && git pull && ./install.sh`. Versions before December 8, 2026 only worked when ChatGPT was in English. Versions before December 9, 2026 kept the dot blue forever after ChatGPT changed its page.
+2. Check auto-send is on: the faint dot in the bottom-right corner is green or blue, not gray of the screen, and the menu bar icon shows a checkmark next to **Auto-Send Copies**. Option+T switches it (listen for the "tink").
 3. Copy from another app. Text copied inside Glass Chat itself is ignored on purpose.
 4. If macOS asks whether Glass Chat may paste from other apps, click **Allow**. If you clicked Don't Allow earlier, change it in System Settings → Privacy & Security → Paste from Other Apps (if your macOS has that setting).
 5. Restart Glass Chat: menu bar icon → **Restart Glass Chat**.

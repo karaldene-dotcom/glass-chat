@@ -319,7 +319,7 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, NSWindowDelegate
 
     @objc func reload() { web.reload() }
 
-    // Faint green dot in the screen's bottom-right corner while auto-paste is on. Clicks pass through it.
+    // Faint dot in the screen's bottom-right corner, always shown: green = auto-paste ready, blue = answering, gray = auto-paste off. Clicks pass through it.
     // shortcut: placed once on the main screen at launch; doesn't follow display changes until relaunch.
     lazy var dot: NSWindow = {
         let size: CGFloat = 6
@@ -343,8 +343,8 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, NSWindowDelegate
     var answering = false // blue dot from sending a copy until its answer is on the clipboard
 
     func updateDot() {
-        guard autoPaste else { dot.orderOut(nil); return }
-        dot.contentView?.layer?.backgroundColor = (answering ? NSColor.systemBlue : NSColor.systemGreen).withAlphaComponent(0.6).cgColor
+        let color: NSColor = !autoPaste ? .systemGray : answering ? .systemBlue : .systemGreen
+        dot.contentView?.layer?.backgroundColor = color.withAlphaComponent(0.6).cgColor
         dot.orderFrontRegardless()
     }
 
@@ -391,38 +391,47 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, NSWindowDelegate
           if (r === 'no box') return r;
           // Then send. If ChatGPT is still answering (no Send button yet), keep trying for up to a minute.
           // One timer at a time, so later copies just join the same message instead of piling up senders.
-          // Answers: [data-chatgpt-assistant-response] (text in [data-response-body]); older page versions: [data-message-author-role].
-          const answers = () => [...document.querySelectorAll('[data-chatgpt-assistant-response], [data-message-author-role="assistant"]')]
+          // Answers: li[data-message-role=assistant] (text in [data-assistant-markdown-root], marked data-message-complete when done);
+          // older page versions: [data-chatgpt-assistant-response] (text in [data-response-body]) and [data-message-author-role].
+          const answers = () => [...document.querySelectorAll('[data-message-role="assistant"], [data-chatgpt-assistant-response], [data-message-author-role="assistant"]')]
             .filter(e => e.getBoundingClientRect().width > 0); // skip the hidden old chat left behind by "New chat"
-          // Once a new answer exists, ChatGPT has stopped (no Stop button, turn marked complete) and the text held still for one tick: hand it to the app.
+          // Once a new answer exists, ChatGPT is done and the text held still for one tick: hand it to the app.
+          // Done = the answer is marked complete, or no Stop button and the turn is complete, or (safety net) no Stop button and no change for 10 s.
           const watchAnswer = (before) => {
-            clearInterval(window.__glassWatch); let last = null, t = 0;
+            clearInterval(window.__glassWatch); let last = null, same = 0, t = 0;
             window.__glassWatch = setInterval(() => {
-              const turns = document.querySelectorAll('[data-talvt-turn-state]');
-              const lastTurn = turns[turns.length - 1];
-              const busy = document.querySelector('[data-testid="stop-button"], button[aria-label^="Stop"]')
-                || (lastTurn && lastTurn.getAttribute('data-talvt-turn-state') !== 'complete');
               const msgs = answers();
               const a = msgs[msgs.length - 1];
-              const text = a ? (a.querySelector('[data-response-body]') || a).innerText.trim() : '';
-              if (!busy && msgs.length > before && text && text === last) {
+              const text = a ? (a.querySelector('[data-assistant-markdown-root], [data-response-body]') || a).innerText.trim() : '';
+              same = text && text === last ? same + 1 : 0;
+              const turns = document.querySelectorAll('[data-talvt-turn-state]');
+              const lastTurn = turns[turns.length - 1];
+              const stop = document.querySelector('[data-testid="stop-button"], button[aria-label^="Stop"]');
+              const done = (a && a.closest('[data-message-complete]'))
+                || (!stop && (!lastTurn || lastTurn.getAttribute('data-talvt-turn-state') === 'complete'))
+                || (!stop && same >= 20);
+              if (done && msgs.length > before && same > 0) {
                 clearInterval(window.__glassWatch); window.webkit.messageHandlers.glass.postMessage(text);
               }
               last = text;
               if (++t > 3600) { clearInterval(window.__glassWatch); window.webkit.messageHandlers.glass.postMessage(''); } // give up after 30 minutes
             }, 500);
           };
-          clearInterval(window.__glassSend); let n = 0;
+          clearInterval(window.__glassSend); let n = 0, before = null;
           window.__glassSend = setInterval(() => {
+            // Sent once the box is empty. A click right after typing is sometimes ignored, so click again until it is.
+            if (before !== null && !(box.tagName === 'TEXTAREA' ? box.value : box.innerText).trim()) {
+              clearInterval(window.__glassSend); watchAnswer(before); return;
+            }
+            if (++n > 120) { clearInterval(window.__glassSend); window.webkit.messageHandlers.glass.postMessage(''); return; } // couldn't send in a minute
             // The box's own form submit button works in every ChatGPT language; the labels are fallbacks for older page versions.
             const form = box && box.closest('form');
             const b = (form && [...form.querySelectorAll('button[type=submit]')].find(x => x.getBoundingClientRect().width > 0))
               || shown('[data-testid="send-button"], #composer-submit-button, button[aria-label^="Send"]');
-            if (b && !b.disabled) {
-              const before = answers().length;
-              b.click(); clearInterval(window.__glassSend); watchAnswer(before);
+            if (b && !b.disabled && !b.matches('[data-testid="stop-button"], [aria-label^="Stop"]')) { // never stop a running answer
+              if (before === null) before = answers().length;
+              b.click();
             }
-            else if (++n > 120) { clearInterval(window.__glassSend); window.webkit.messageHandlers.glass.postMessage(''); } // couldn't send
           }, 500);
           return r + ' + sending'; })()
         """
