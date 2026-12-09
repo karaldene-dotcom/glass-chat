@@ -51,6 +51,9 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
         let last = UserDefaults.standard.string(forKey: "lastChat").flatMap(URL.init(string:))
         urlWatch = web.observe(\.url) { [weak self] w, _ in // set up before loading, so a fresh start is saved too
             guard let u = w.url, u.host == "chatgpt.com" else { return }
+            // ChatGPT's own "New chat" (e.g. when a chat is too long) switches in the page without loading it: empty the box there too.
+            if u.path == "/", !w.isLoading, self?.lastPath != "/" { self?.clearBox() }
+            self?.lastPath = u.path
             UserDefaults.standard.set(u.absoluteString, forKey: "lastChat")
             self?.touch()
         }
@@ -347,6 +350,7 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
 
     // Start a fresh chat. ChatGPT puts unsent text from earlier back into the new chat's box, so empty it once the page is up.
     var clearDraft = false
+    var lastPath = ""
     func freshChat() {
         clearDraft = true
         web.load(URLRequest(url: home))
@@ -354,7 +358,10 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
     func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
         guard clearDraft else { return }
         clearDraft = false
-        w.evaluateJavaScript("""
+        clearBox()
+    }
+    func clearBox() {
+        web.evaluateJavaScript("""
         (() => { window.__glassTyped = false; let n = 0;
           const t = setInterval(() => {
             const box = \(App.findBox);
@@ -364,7 +371,11 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
               box.focus();
               if (box.tagName === 'TEXTAREA') box.select();
               else { const r = document.createRange(); r.selectNodeContents(box); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
-              document.execCommand('delete'); // like the user deleting it, so ChatGPT forgets the draft too
+              // Like the user deleting it, so ChatGPT forgets the draft too; a plain textarea can be emptied directly if that's refused.
+              if (!document.execCommand('delete') && box.tagName === 'TEXTAREA') {
+                Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(box, '');
+                box.dispatchEvent(new Event('input', {bubbles: true}));
+              }
               clearInterval(t);
             }
           }, 200); })()
@@ -382,6 +393,7 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
         w.backgroundColor = .clear
         w.hasShadow = false
         w.ignoresMouseEvents = true
+        w.canHide = false // stays on screen when Glass Chat hides itself (Option+A, Hide)
         w.level = .statusBar
         w.collectionBehavior = [.canJoinAllSpaces, .stationary, .fullScreenAuxiliary, .ignoresCycle]
         let v = NSView(frame: NSRect(x: 0, y: 0, width: size, height: size))
