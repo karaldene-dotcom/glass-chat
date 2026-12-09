@@ -24,10 +24,10 @@
 You'll type a few commands into **Terminal**. Copy and paste them; you don't need to understand them.
 
 1. Open **Terminal**: press ⌘+Space, type `Terminal`, press Return.
-2. Paste this and press Return:
+2. Paste this and press Return. (It also works if Glass Chat was installed or uninstalled before.)
 
    ```bash
-   git clone https://github.com/karaldene-dotcom/glass-chat.git ~/glass-chat && cd ~/glass-chat && ./install.sh
+   cd ~ && rm -rf ~/glass-chat && git clone https://github.com/karaldene-dotcom/glass-chat.git ~/glass-chat && cd ~/glass-chat && ./install.sh
    ```
 
 3. **If a window pops up about "command line developer tools":** click **Install** and wait until it finishes (a few minutes). Then paste this and press Return:
@@ -101,10 +101,10 @@ cd ~/glass-chat && git pull && ./install.sh
 ## Uninstall
 
 ```bash
-cd ~/glass-chat && ./uninstall.sh
+cd ~/glass-chat && ./uninstall.sh && cd ~
 ```
 
-This removes the app, the login item, its settings and its saved ChatGPT sign-in. Then delete the `glass-chat` folder.
+This removes the app, the login item, its settings, its saved ChatGPT sign-in and the `glass-chat` folder. You can install it again later with the Install command above.
 
 ## Privacy
 
