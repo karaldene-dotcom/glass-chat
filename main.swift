@@ -522,9 +522,12 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
           // older page versions: [data-chatgpt-assistant-response] (text in [data-response-body]) and [data-message-author-role].
           const answers = () => [...document.querySelectorAll('[data-message-role="assistant"], [data-chatgpt-assistant-response], [data-message-author-role="assistant"]')]
             .filter(e => e.getBoundingClientRect().width > 0); // skip the hidden old chat left behind by "New chat"
+          // ChatGPT keeps only the last few turns on the page, so counting answers doesn't show a new one: compare message ids.
+          const idOf = a => !a ? '' : (a.querySelector('[data-response-body]') || {getAttribute: () => null}).getAttribute('data-response-body')
+            || a.getAttribute('data-chatgpt-search-message-ids') || a.id || a.getAttribute('data-message-id') || '';
           // Once a new answer exists, ChatGPT is done and the text held still for one tick: hand it to the app.
           // Done = the answer is marked complete, or no Stop button and the turn is complete, or (safety net) no Stop button and no change for 10 s.
-          const watchAnswer = (before) => {
+          const watchAnswer = (before, beforeId) => {
             clearInterval(window.__glassWatch); let last = null, same = 0, t = 0;
             window.__glassWatch = setInterval(() => {
               const msgs = answers();
@@ -534,12 +537,13 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
               const turns = document.querySelectorAll('[data-talvt-turn-state]');
               const lastTurn = turns[turns.length - 1];
               const stop = shown('[data-testid="stop-button"], button[aria-label^="Stop"]'); // hidden leftovers don't count
-              const state = `answers=${msgs.length}/${before} len=${text.length} stop=${!!stop} turn=${lastTurn ? lastTurn.getAttribute('data-talvt-turn-state') : '-'}`;
+              const isNew = beforeId ? idOf(a) !== '' && idOf(a) !== beforeId : msgs.length > before;
+              const state = `answers=${msgs.length}/${before} new=${isNew} len=${text.length} stop=${!!stop} turn=${lastTurn ? lastTurn.getAttribute('data-talvt-turn-state') : '-'}`;
               if (state !== window.__glassLast) { window.__glassLast = state; log('watch ' + state + ' same=' + same); }
               const done = (a && a.closest('[data-message-complete]'))
                 || (!stop && (!lastTurn || lastTurn.getAttribute('data-talvt-turn-state') === 'complete'))
                 || (!stop && same >= 20);
-              if (done && msgs.length > before && same > 0) {
+              if (done && isNew && same > 0) {
                 log('answer done, length ' + text.length); clearInterval(window.__glassWatch); window.webkit.messageHandlers.glass.postMessage(text);
               }
               last = text;
@@ -548,12 +552,12 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
           };
           const log = m => window.webkit.messageHandlers.glassLog.postMessage(m);
           log('typed: ' + r + ', box length ' + (box.tagName === 'TEXTAREA' ? box.value : box.innerText).trim().length);
-          clearInterval(window.__glassSend); let n = 0, before = null;
+          clearInterval(window.__glassSend); let n = 0, before = null, beforeId = '';
           window.__glassSend = setInterval(() => {
             // Sent once the box is empty. A click right after typing is sometimes ignored, so click again until it is.
             // (ChatGPT may also swap in a new box after sending, e.g. on a new chat's first message.)
             if (before !== null && (!box.isConnected || !(box.tagName === 'TEXTAREA' ? box.value : box.innerText).trim())) {
-              log('sent (box ' + (box.isConnected ? 'empty' : 'replaced') + ') after ' + n + ' ticks'); clearInterval(window.__glassSend); watchAnswer(before); return;
+              log('sent (box ' + (box.isConnected ? 'empty' : 'replaced') + ') after ' + n + ' ticks'); clearInterval(window.__glassSend); watchAnswer(before, beforeId); return;
             }
             if (++n > 120) { log('gave up sending'); clearInterval(window.__glassSend); window.webkit.messageHandlers.glass.postMessage(''); return; } // couldn't send in a minute
             // The box's own form submit button works in every ChatGPT language; the labels are fallbacks for older page versions.
@@ -561,7 +565,7 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
             const b = (form && [...form.querySelectorAll('button[type=submit]')].find(x => x.getBoundingClientRect().width > 0))
               || shown('[data-testid="send-button"], #composer-submit-button, button[aria-label^="Send"]');
             if (b && !b.disabled && !b.matches('[data-testid="stop-button"], [aria-label^="Stop"]')) { // never stop a running answer
-              if (before === null) before = answers().length;
+              if (before === null) { const all = answers(); before = all.length; beforeId = idOf(all[all.length - 1]); }
               if (n < 4 || n % 10 === 0) log('click send (tick ' + n + ', answers ' + before + ')');
               b.click();
             }
