@@ -36,6 +36,7 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
         let cfg = WKWebViewConfiguration()
         cfg.websiteDataStore = .default() // keeps you logged in between launches
         cfg.userContentController.add(self, name: "glass") // the page reports finished answers here
+        cfg.userContentController.add(self, name: "glassLog") // auto-send steps, numbers only, for ~/Library/Logs/GlassChat.log
         // Hide ChatGPT's "Writing" blocks: their own text box sat before the message box and caught auto-sent text.
         cfg.userContentController.addUserScript(WKUserScript(source: """
             const s = document.createElement('style');
@@ -401,6 +402,7 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
     }
     // A new page replaces the script that was waiting for an answer, so nothing will report it: don't stay blue.
     func webView(_ w: WKWebView, didCommit n: WKNavigation!) {
+        log("page loaded" + (answering ? " while answering: dot reset" : ""))
         if answering { answering = false; updateDot() }
     }
     func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
@@ -532,30 +534,35 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
               const turns = document.querySelectorAll('[data-talvt-turn-state]');
               const lastTurn = turns[turns.length - 1];
               const stop = shown('[data-testid="stop-button"], button[aria-label^="Stop"]'); // hidden leftovers don't count
+              const state = `answers=${msgs.length}/${before} len=${text.length} stop=${!!stop} turn=${lastTurn ? lastTurn.getAttribute('data-talvt-turn-state') : '-'}`;
+              if (state !== window.__glassLast) { window.__glassLast = state; log('watch ' + state + ' same=' + same); }
               const done = (a && a.closest('[data-message-complete]'))
                 || (!stop && (!lastTurn || lastTurn.getAttribute('data-talvt-turn-state') === 'complete'))
                 || (!stop && same >= 20);
               if (done && msgs.length > before && same > 0) {
-                clearInterval(window.__glassWatch); window.webkit.messageHandlers.glass.postMessage(text);
+                log('answer done, length ' + text.length); clearInterval(window.__glassWatch); window.webkit.messageHandlers.glass.postMessage(text);
               }
               last = text;
               if (++t > 3600) { clearInterval(window.__glassWatch); window.webkit.messageHandlers.glass.postMessage(''); } // give up after 30 minutes
             }, 500);
           };
+          const log = m => window.webkit.messageHandlers.glassLog.postMessage(m);
+          log('typed: ' + r + ', box length ' + (box.tagName === 'TEXTAREA' ? box.value : box.innerText).trim().length);
           clearInterval(window.__glassSend); let n = 0, before = null;
           window.__glassSend = setInterval(() => {
             // Sent once the box is empty. A click right after typing is sometimes ignored, so click again until it is.
             // (ChatGPT may also swap in a new box after sending, e.g. on a new chat's first message.)
             if (before !== null && (!box.isConnected || !(box.tagName === 'TEXTAREA' ? box.value : box.innerText).trim())) {
-              clearInterval(window.__glassSend); watchAnswer(before); return;
+              log('sent (box ' + (box.isConnected ? 'empty' : 'replaced') + ') after ' + n + ' ticks'); clearInterval(window.__glassSend); watchAnswer(before); return;
             }
-            if (++n > 120) { clearInterval(window.__glassSend); window.webkit.messageHandlers.glass.postMessage(''); return; } // couldn't send in a minute
+            if (++n > 120) { log('gave up sending'); clearInterval(window.__glassSend); window.webkit.messageHandlers.glass.postMessage(''); return; } // couldn't send in a minute
             // The box's own form submit button works in every ChatGPT language; the labels are fallbacks for older page versions.
             const form = box && box.closest('form');
             const b = (form && [...form.querySelectorAll('button[type=submit]')].find(x => x.getBoundingClientRect().width > 0))
               || shown('[data-testid="send-button"], #composer-submit-button, button[aria-label^="Send"]');
             if (b && !b.disabled && !b.matches('[data-testid="stop-button"], [aria-label^="Stop"]')) { // never stop a running answer
               if (before === null) before = answers().length;
+              if (n < 4 || n % 10 === 0) log('click send (tick ' + n + ', answers ' + before + ')');
               b.click();
             }
           }, 500);
@@ -564,14 +571,26 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
         touch()
         answering = true
         updateDot()
+        log("copy noticed, length \(text.count), page \(web.url?.path.prefix(3) ?? "?")")
         web.evaluateJavaScript(js) { [weak self] r, e in
+            self?.log("script result: \(String(describing: r ?? e))")
             NSLog("GlassChat auto-paste: %@", String(describing: r ?? e))
             if (r as? String) == "no box" || e != nil { self?.answering = false; self?.updateDot() } // nothing was sent
         }
     }
 
+    // Small log of auto-send steps (no copied or answer text) to find out where it gets stuck.
+    func log(_ line: String) {
+        let url = URL(fileURLWithPath: NSHomeDirectory() + "/Library/Logs/GlassChat.log")
+        if let size = try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int, size > 500_000 { try? FileManager.default.removeItem(at: url) }
+        let entry = Data("\(Date()) \(line)\n".utf8)
+        if let h = try? FileHandle(forWritingTo: url) { h.seekToEndOfFile(); h.write(entry); try? h.close() } else { try? entry.write(to: url) }
+    }
+
     // ChatGPT finished answering an auto-sent copy: put the answer on the clipboard.
     func userContentController(_ c: WKUserContentController, didReceive m: WKScriptMessage) {
+        if m.name == "glassLog" { return log(m.body as? String ?? "") }
+        log("app got answer, length \((m.body as? String)?.count ?? -1)")
         answering = false
         updateDot()
         // An empty message means the page gave up (couldn't send, or no answer in 30 minutes).
