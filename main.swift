@@ -399,6 +399,10 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
         clearDraft = true
         web.load(URLRequest(url: home))
     }
+    // A new page replaces the script that was waiting for an answer, so nothing will report it: don't stay blue.
+    func webView(_ w: WKWebView, didCommit n: WKNavigation!) {
+        if answering { answering = false; updateDot() }
+    }
     func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
         guard clearDraft else { return }
         clearDraft = false
@@ -527,7 +531,7 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
               same = text && text === last ? same + 1 : 0;
               const turns = document.querySelectorAll('[data-talvt-turn-state]');
               const lastTurn = turns[turns.length - 1];
-              const stop = document.querySelector('[data-testid="stop-button"], button[aria-label^="Stop"]');
+              const stop = shown('[data-testid="stop-button"], button[aria-label^="Stop"]'); // hidden leftovers don't count
               const done = (a && a.closest('[data-message-complete]'))
                 || (!stop && (!lastTurn || lastTurn.getAttribute('data-talvt-turn-state') === 'complete'))
                 || (!stop && same >= 20);
@@ -541,7 +545,8 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
           clearInterval(window.__glassSend); let n = 0, before = null;
           window.__glassSend = setInterval(() => {
             // Sent once the box is empty. A click right after typing is sometimes ignored, so click again until it is.
-            if (before !== null && !(box.tagName === 'TEXTAREA' ? box.value : box.innerText).trim()) {
+            // (ChatGPT may also swap in a new box after sending, e.g. on a new chat's first message.)
+            if (before !== null && (!box.isConnected || !(box.tagName === 'TEXTAREA' ? box.value : box.innerText).trim())) {
               clearInterval(window.__glassSend); watchAnswer(before); return;
             }
             if (++n > 120) { clearInterval(window.__glassSend); window.webkit.messageHandlers.glass.postMessage(''); return; } // couldn't send in a minute
