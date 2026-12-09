@@ -49,9 +49,9 @@ Glass Chat puts a small speech-bubble icon in the menu bar (top right of your sc
 
 - Show or hide Glass Chat
 - Turn **Auto-Send Copies** on or off (a checkmark shows it's on)
-- Start a **New Chat**
+- Start a **New Chat** (a really empty one: text left over in ChatGPT's message box from before is cleared)
 - Drag the **Opacity** slider, from 0% (invisible) to 100% (fully solid). The window changes as you drag. At 0% clicks go straight through the window.
-- Change the **Shortcuts**: click one, then press the keys you want. That can be a combination like ⌥A, or **one key on its own** like F5. If you pick a typing key on its own (a letter, Space…) Glass Chat asks first, because that key would stop typing in other apps. If another app already uses the keys, Glass Chat tells you and keeps the old shortcut. **Reset to ⌥A and ⌥T** puts the originals back.
+- Change the **Shortcuts**: click one, then press the keys you want. That can be a combination like ⌥A, or **one key on its own** like F5. If you pick a typing key on its own (a letter, Space…) Glass Chat asks first, because that key would stop typing in other apps. If another app already uses the keys, Glass Chat tells you and keeps the old shortcut. **Reset to ⌥A, ⌥T and ⌥Z** puts the originals back.
 
   On a MacBook, the F keys control brightness, volume and so on by default. Hold **fn** while pressing one, or turn on System Settings → Keyboard → Keyboard Shortcuts → Function Keys → "Use F1, F2, etc. keys as standard function keys".
 - **Restart** Glass Chat (quits and reopens it, if something seems stuck)
@@ -59,11 +59,12 @@ Glass Chat puts a small speech-bubble icon in the menu bar (top right of your sc
 
 ## Shortcuts
 
-These are the defaults; you can change the first two from the menu bar icon.
+These are the defaults; you can change the first three from the menu bar icon.
 
 | Keys | What it does |
 |---|---|
 | **Option+A** | Show / hide Glass Chat (anywhere) |
+| **Option+Z** | Opacity to 0% (invisible) and, on the next press, back to what it was (anywhere) |
 | **Option+T** | Turn auto-send (and answer-to-clipboard) on / off (anywhere). The faint dot in the bottom-right corner shows it: green = ready, blue = ChatGPT is answering, gray = off. |
 | **⌘[** / **⌘]** | More see-through / more solid (0% to 100%) |
 | **⌘W** | Hide (keeps the chat) |

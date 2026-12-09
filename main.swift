@@ -12,10 +12,10 @@ final class Panel: NSPanel {
 // A global shortcut as Carbon wants it, plus how to show it in the menu.
 struct Shortcut: Equatable { var code: UInt32; var mods: UInt32; var label: String }
 
-final class App: NSObject, NSApplicationDelegate, WKUIDelegate, NSWindowDelegate, WKScriptMessageHandler, NSMenuDelegate {
+final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDelegate, NSWindowDelegate, WKScriptMessageHandler, NSMenuDelegate {
     var panel: Panel!
     var web: WKWebView!
-    var hotKeys: [UInt32: EventHotKeyRef] = [:] // 1 = show/hide, 2 = auto-send on/off
+    var hotKeys: [UInt32: EventHotKeyRef] = [:] // 1 = show/hide, 2 = auto-send on/off, 3 = opacity 0% / back
     var statusItem: NSStatusItem!
     var autoPaste = UserDefaults.standard.object(forKey: "autoPaste") as? Bool ?? true
     var popups: [NSWindow] = []
@@ -44,6 +44,7 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, NSWindowDelegate
             """, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         web = WKWebView(frame: .zero, configuration: cfg)
         web.uiDelegate = self
+        web.navigationDelegate = self
         // Google sign-in refuses embedded browsers, so present as plain Safari.
         web.customUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.6 Safari/605.1.15"
         // Reopen the chat you were in (unless it's stale); remember every chat you move to (ChatGPT changes the URL per chat).
@@ -53,7 +54,7 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, NSWindowDelegate
             UserDefaults.standard.set(u.absoluteString, forKey: "lastChat")
             self?.touch()
         }
-        web.load(URLRequest(url: chatIsStale ? home : last ?? home))
+        if chatIsStale || last == nil || last?.path == "/" { freshChat() } else { web.load(URLRequest(url: last!)) }
         touch()
 
         panel = Panel(contentRect: NSRect(x: 0, y: 0, width: 460, height: 640),
@@ -86,6 +87,7 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, NSWindowDelegate
     let defaultShortcuts: [UInt32: Shortcut] = [
         1: Shortcut(code: UInt32(kVK_ANSI_A), mods: UInt32(optionKey), label: "⌥A"), // same as ChatGPT's own launcher
         2: Shortcut(code: UInt32(kVK_ANSI_T), mods: UInt32(optionKey), label: "⌥T"),
+        3: Shortcut(code: UInt32(kVK_ANSI_Z), mods: UInt32(optionKey), label: "⌥Z"),
     ]
 
     func shortcut(_ id: UInt32) -> Shortcut {
@@ -119,10 +121,10 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, NSWindowDelegate
             GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
                               nil, MemoryLayout<EventHotKeyID>.size, nil, &id)
             let app = NSApp.delegate as? App
-            if id.id == 2 { app?.toggleAutoPaste() } else { app?.toggle() }
+            switch id.id { case 2: app?.toggleAutoPaste(); case 3: app?.toggleInvisible(); default: app?.toggle() }
             return noErr
         }, 1, &spec, nil, nil)
-        register(2)
+        register(2); register(3)
         if !register(1) {
             let a = NSAlert()
             a.messageText = "\(shortcut(1).label) is taken"
@@ -168,8 +170,9 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, NSWindowDelegate
         let keys = NSMenu()
         add("Show / Hide: \(shortcut(1).label)  — Change…", #selector(changeShortcut(_:)), tag: 1, to: keys)
         add("Auto-Send On / Off: \(shortcut(2).label)  — Change…", #selector(changeShortcut(_:)), tag: 2, to: keys)
+        add("Opacity 0% / Back: \(shortcut(3).label)  — Change…", #selector(changeShortcut(_:)), tag: 3, to: keys)
         keys.addItem(.separator())
-        add("Reset to ⌥A and ⌥T", #selector(resetShortcuts), to: keys)
+        add("Reset to ⌥A, ⌥T and ⌥Z", #selector(resetShortcuts), to: keys)
         submenu("Shortcuts", keys)
 
         m.addItem(.separator())
@@ -189,7 +192,7 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, NSWindowDelegate
     @objc func menuShowHide() { if panel.isVisible { hide() } else { show() } }
 
     @objc func newChat() {
-        web.load(URLRequest(url: home))
+        freshChat()
         show()
     }
 
@@ -213,7 +216,7 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, NSWindowDelegate
         hotKeys.values.forEach { UnregisterEventHotKey($0) }
         hotKeys = [:]
         let alert = NSAlert()
-        alert.messageText = id == 1 ? "New shortcut to show / hide Glass Chat" : "New shortcut to turn auto-send on / off"
+        alert.messageText = ["", "New shortcut to show / hide Glass Chat", "New shortcut to turn auto-send on / off", "New shortcut to switch opacity to 0% and back"][Int(id)]
         alert.informativeText = "Press the keys now: one key on its own (like F5) or a combination (like ⌥A). Esc cancels."
         alert.addButton(withTitle: "Cancel")
         var picked: Shortcut?
@@ -239,16 +242,15 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, NSWindowDelegate
         if let p = picked, p.mods == 0, !App.safeAlone.contains(Int(p.code)) {
             let a = NSAlert()
             a.messageText = "Use \(p.label) on its own?"
-            a.informativeText = "While Glass Chat is running, pressing \(p.label) in any app will show or hide Glass Chat instead of typing it. Keys like F5 or F6 don't have this problem."
+            a.informativeText = "While Glass Chat is running, pressing \(p.label) in any app will do this Glass Chat action instead of typing it. Keys like F5 or F6 don't have this problem."
             a.addButton(withTitle: "Use \(p.label)")
             a.addButton(withTitle: "Cancel")
             if a.runModal() != .alertFirstButtonReturn { picked = nil }
         }
 
         if let p = picked {
-            let other = shortcut(id == 1 ? 2 : 1)
             let previous = shortcut(id)
-            if p.code == other.code && p.mods == other.mods {
+            if [UInt32(1), 2, 3].filter({ $0 != id }).map(shortcut).contains(where: { $0.code == p.code && $0.mods == p.mods }) {
                 warn("\(p.label) is already Glass Chat's other shortcut.")
             } else {
                 save(p, for: id)
@@ -258,7 +260,7 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, NSWindowDelegate
                 }
             }
         }
-        register(1); register(2)
+        register(1); register(2); register(3)
     }
 
     // Names for keys whose characters aren't printable, so the menu can show them.
@@ -276,9 +278,9 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, NSWindowDelegate
         kVK_Home, kVK_End, kVK_PageUp, kVK_PageDown, kVK_Help]
 
     @objc func resetShortcuts() {
-        save(nil, for: 1); save(nil, for: 2)
+        save(nil, for: 1); save(nil, for: 2); save(nil, for: 3)
         if !register(1) { warn("⌥A is already used by another app (probably ChatGPT).") }
-        register(2)
+        register(2); register(3)
     }
 
     func warn(_ text: String) {
@@ -289,7 +291,7 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, NSWindowDelegate
     }
 
     func show() {
-        if chatIsStale { web.load(URLRequest(url: home)) }
+        if chatIsStale { freshChat() }
         touch()
         NSApp.unhide(nil)
         NSApp.activate(ignoringOtherApps: true)
@@ -316,15 +318,58 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, NSWindowDelegate
 
     // The red close button ends the chat: hide, and start a fresh one for next time.
     func windowShouldClose(_ sender: NSWindow) -> Bool {
-        web.load(URLRequest(url: home))
+        freshChat()
         hide()
         return false
+    }
+
+    // Opacity shortcut: to 0% (invisible, clicks pass through), and on the next press back to what it was.
+    @objc func toggleInvisible() {
+        if panel.alphaValue > 0 {
+            UserDefaults.standard.set(Double(panel.alphaValue), forKey: "opacityBeforeZero")
+            applyOpacity(0)
+        } else {
+            applyOpacity(UserDefaults.standard.object(forKey: "opacityBeforeZero") as? CGFloat ?? 0.2)
+        }
+        updateOpacityLabel()
     }
 
     // tag -1 = more see-through, +1 = more solid
     @objc func fade(_ sender: NSMenuItem) { applyOpacity(panel.alphaValue + CGFloat(sender.tag) * 0.05) }
 
     @objc func reload() { web.reload() }
+
+    // ChatGPT's message box: never an editor inside an answer (ChatGPT's "Writing" blocks have their own ProseMirror box).
+    static let findBox = """
+        [...document.querySelectorAll('#prompt-textarea, .ProseMirror[contenteditable=true], textarea[name=prompt]')]
+          .find(e => e.getBoundingClientRect().width > 0 && !e.closest('[data-testid="chatgpt-writing-block"], [data-oai-writing-block-surface], [data-chatgpt-assistant-response], [data-message-role="assistant"], [data-message-author-role="assistant"]'))
+        """
+
+    // Start a fresh chat. ChatGPT puts unsent text from earlier back into the new chat's box, so empty it once the page is up.
+    var clearDraft = false
+    func freshChat() {
+        clearDraft = true
+        web.load(URLRequest(url: home))
+    }
+    func webView(_ w: WKWebView, didFinish n: WKNavigation!) {
+        guard clearDraft else { return }
+        clearDraft = false
+        w.evaluateJavaScript("""
+        (() => { window.__glassTyped = false; let n = 0;
+          const t = setInterval(() => {
+            const box = \(App.findBox);
+            const text = box && (box.tagName === 'TEXTAREA' ? box.value : box.innerText).trim();
+            if (window.__glassTyped || ++n > 25) clearInterval(t); // auto-send typed something, or 5 s passed
+            else if (text) {
+              box.focus();
+              if (box.tagName === 'TEXTAREA') box.select();
+              else { const r = document.createRange(); r.selectNodeContents(box); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
+              document.execCommand('delete'); // like the user deleting it, so ChatGPT forgets the draft too
+              clearInterval(t);
+            }
+          }, 200); })()
+        """)
+    }
 
     // Faint dot in the screen's bottom-right corner, always shown: green = auto-paste ready, blue = answering, gray = auto-paste off. Clicks pass through it.
     // shortcut: placed once on the main screen at launch; doesn't follow display changes until relaunch.
@@ -392,9 +437,8 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, NSWindowDelegate
         (() => {
           // After "New chat" the page keeps a hidden 0x0 copy of the old box/button, so only use ones that are actually on the page.
           const shown = sel => [...document.querySelectorAll(sel)].find(e => e.getBoundingClientRect().width > 0);
-          // The message box, never an editor inside an answer (ChatGPT's "Writing" blocks have their own ProseMirror box).
-          const box = [...document.querySelectorAll('#prompt-textarea, .ProseMirror[contenteditable=true], textarea[name=prompt]')]
-            .find(e => e.getBoundingClientRect().width > 0 && !e.closest('[data-testid="chatgpt-writing-block"], [data-oai-writing-block-surface], [data-chatgpt-assistant-response], [data-message-role="assistant"], [data-message-author-role="assistant"]'));
+          const box = \(App.findBox);
+          window.__glassTyped = true; // tells the new-chat draft cleaner to leave the box alone
           const r = (() => { const el = box;
           if (!el) return 'no box';
           const isTA = el.tagName === 'TEXTAREA';
