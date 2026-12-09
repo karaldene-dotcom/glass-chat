@@ -87,7 +87,7 @@ The ⌘ shortcuts work while the Glass Chat window is selected.
 1. Make sure you have the latest version: `cd ~/glass-chat && git pull && ./install.sh`. Versions before December 8, 2026 only worked when ChatGPT was in English. Versions before December 9, 2026 kept the dot blue forever after ChatGPT changed its page.
 2. Check auto-send is on: the faint dot in the bottom-right corner is green or blue, not gray of the screen, and the menu bar icon shows a checkmark next to **Auto-Send Copies**. Option+T switches it (listen for the "tink").
 3. Copy from another app. Text copied inside Glass Chat itself is ignored on purpose.
-4. If macOS asks whether Glass Chat may paste from other apps, click **Allow**. If you clicked Don't Allow earlier, change it in System Settings → Privacy & Security → Paste from Other Apps (if your macOS has that setting).
+4. **Most common cause on a new Mac:** macOS (15.4 and newer) asks before an app reads what you copy, and keeps asking on every copy. Open System Settings → Privacy & Security → **Paste from Other Apps** and set Glass Chat to **Allow**. Glass Chat shows a message with an **Open Settings** button when this is needed.
 5. Restart Glass Chat: menu bar icon → **Restart Glass Chat**.
 
 **I can't see the window.** At 20% it's faint, and at 0% it's invisible. Drag the Opacity slider in the menu bar icon up, or press Option+A and then ⌘] a few times.
