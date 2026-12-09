@@ -179,8 +179,51 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
         submenu("Shortcuts", keys)
 
         m.addItem(.separator())
+        add("Check for Updates…", #selector(checkForUpdates), to: m)
         add("Restart Glass Chat", #selector(restart), to: m)
         add("Quit Glass Chat", #selector(NSApplication.terminate(_:)), to: m).target = NSApp
+    }
+
+    // Updates come from the glass-chat folder it was installed from (install.sh writes its path into Info.plist).
+    @objc func checkForUpdates() {
+        let src = Bundle.main.object(forInfoDictionaryKey: "GlassChatSource") as? String ?? NSHomeDirectory() + "/glass-chat"
+        guard FileManager.default.fileExists(atPath: src + "/.git") else {
+            return warn("Glass Chat can't update itself", "It wasn't installed with git clone. Install it again with the command from github.com/karaldene-dotcom/glass-chat, then updates work from this menu.")
+        }
+        sh("git fetch -q && git rev-list --count 'HEAD..@{u}'", in: src) { [self] status, out in
+            guard status == 0, let n = Int(out.trimmingCharacters(in: .whitespacesAndNewlines)) else {
+                return warn("Couldn't check for updates", "Check your internet connection and try again.")
+            }
+            guard n > 0 else { return warn("Glass Chat is up to date.") }
+            let a = NSAlert()
+            a.messageText = "A new version of Glass Chat is available"
+            a.informativeText = "Update now? It takes about a minute. Glass Chat closes and opens again by itself. Your settings and ChatGPT sign-in are kept."
+            a.addButton(withTitle: "Update")
+            a.addButton(withTitle: "Later")
+            NSApp.activate(ignoringOtherApps: true)
+            guard a.runModal() == .alertFirstButtonReturn else { return }
+            // install.sh quits this copy and opens the new one; if we're still here afterwards, something failed and the old version stays.
+            sh("{ git pull --ff-only && GLASSCHAT_UPDATE=1 ./install.sh; } > update.log 2>&1", in: src) { [self] status, _ in
+                if status != 0 { warn("The update didn't work", "Glass Chat wasn't changed. Details are in \(src)/update.log") }
+            }
+        }
+    }
+
+    // Run a shell command in a folder without blocking the app; hand back its exit status and output.
+    func sh(_ cmd: String, in dir: String, then: @escaping (Int32, String) -> Void) {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/bin/zsh")
+        p.arguments = ["-c", cmd]
+        p.currentDirectoryURL = URL(fileURLWithPath: dir)
+        p.environment = ProcessInfo.processInfo.environment.merging(["GIT_TERMINAL_PROMPT": "0"]) { $1 } // never wait for a password
+        let out = Pipe()
+        p.standardOutput = out
+        p.standardError = FileHandle.nullDevice
+        p.terminationHandler = { p in
+            let text = String(data: out.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+            DispatchQueue.main.async { then(p.terminationStatus, text) }
+        }
+        do { try p.run() } catch { then(1, "") }
     }
 
     // Quit, and have a tiny shell reopen the app a second later (after this copy is gone, so macOS starts a fresh one).
@@ -286,9 +329,10 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
         register(2); register(3)
     }
 
-    func warn(_ text: String) {
+    func warn(_ text: String, _ info: String = "") {
         let a = NSAlert()
         a.messageText = text
+        a.informativeText = info
         NSApp.activate(ignoringOtherApps: true)
         a.runModal()
     }

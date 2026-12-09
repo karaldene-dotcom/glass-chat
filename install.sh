@@ -23,12 +23,15 @@ fi
 
 # --- Build ------------------------------------------------------------------
 echo "Building Glass Chat (takes about a minute)..."
+# Build first, replace the old app only once that worked: a failed build leaves the old version in place.
+BIN="$(mktemp -d)/GlassChat"
+swiftc -O -swift-version 5 main.swift -o "$BIN" 2> build-errors.log || {
+  echo "Build failed. Details are in build-errors.log"; exit 1; }
+rm -f build-errors.log
 pkill -x GlassChat 2>/dev/null || true
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS"
-swiftc -O -swift-version 5 main.swift -o "$APP/Contents/MacOS/GlassChat" 2> build-errors.log || {
-  echo "Build failed. Details are in build-errors.log"; exit 1; }
-rm -f build-errors.log
+mv "$BIN" "$APP/Contents/MacOS/GlassChat"
 cat > "$APP/Contents/Info.plist" <<'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -43,11 +46,13 @@ cat > "$APP/Contents/Info.plist" <<'EOF'
   <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 EOF
+plutil -insert GlassChatSource -string "$PWD" "$APP/Contents/Info.plist" # where "Check for Updates" finds this folder
 codesign -s - --force "$APP" >/dev/null 2>&1
 echo "Installed: $APP"
 
 # --- Open at login (asks first) ---------------------------------------------
-if ! osascript -e 'tell application "System Events" to get the name of every login item' 2>/dev/null | grep -q "Glass Chat"; then
+# GLASSCHAT_UPDATE is set by the app's own "Check for Updates": no questions then.
+if [[ -z "$GLASSCHAT_UPDATE" ]] && ! osascript -e 'tell application "System Events" to get the name of every login item' 2>/dev/null | grep -q "Glass Chat"; then
   read "ans?Open Glass Chat automatically when you log in? [Y/n] "
   if [[ "$ans" != [nN]* ]]; then
     osascript -e "tell application \"System Events\" to make login item at end with properties {path:\"$APP\", hidden:false}" >/dev/null \

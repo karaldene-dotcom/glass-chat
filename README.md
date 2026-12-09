@@ -54,6 +54,7 @@ Glass Chat puts a small speech-bubble icon in the menu bar (top right of your sc
 - Change the **Shortcuts**: click one, then press the keys you want. That can be a combination like ⌥A, or **one key on its own** like F5. If you pick a typing key on its own (a letter, Space…) Glass Chat asks first, because that key would stop typing in other apps. If another app already uses the keys, Glass Chat tells you and keeps the old shortcut. **Reset to ⌥A, ⌥T and ⌥Z** puts the originals back.
 
   On a MacBook, the F keys control brightness, volume and so on by default. Hold **fn** while pressing one, or turn on System Settings → Keyboard → Keyboard Shortcuts → Function Keys → "Use F1, F2, etc. keys as standard function keys".
+- **Check for Updates…** (see [Update](#update))
 - **Restart** Glass Chat (quits and reopens it, if something seems stuck)
 - **Quit** Glass Chat
 
@@ -94,6 +95,10 @@ The ⌘ shortcuts work while the Glass Chat window is selected.
 **I can't see the window.** At 20% it's faint, and at 0% it's invisible. Drag the Opacity slider in the menu bar icon up, or press Option+A and then ⌘] a few times.
 
 ## Update
+
+Click the menu bar icon → **Check for Updates…**. If there's a new version, click **Update**: Glass Chat downloads it, builds it and opens again by itself (about a minute). Your settings and ChatGPT sign-in are kept. If the update fails, the old version keeps working.
+
+Versions from before December 9, 2026 don't have that menu item yet. Update those once in Terminal:
 
 ```bash
 cd ~/glass-chat && git pull && ./install.sh
