@@ -50,6 +50,7 @@ Glass Chat puts a small speech-bubble icon in the menu bar (top right of your sc
 - Show or hide Glass Chat
 - Turn **Auto-Send Copies** on or off (a checkmark shows it's on)
 - Start a **New Chat** (a really empty one: text left over in ChatGPT's message box from before is cleared, also when you use ChatGPT's own New chat button)
+- Turn **Unlock Copying in Safari** on or off (on by default). While Safari is in front, Glass Chat lets you select, copy and right-click on pages that block it, also under invisible layers over text and inside embedded frames from the same site. It needs one Safari setting, see [Troubleshooting](#troubleshooting).
 - Drag the **Opacity** slider, from 0% (invisible) to 100% (fully solid). The window changes as you drag. At 0% clicks go straight through the window.
 - Change the **Shortcuts**: click one, then press the keys you want. That can be a combination like ⌥A, or **one key on its own** like F5. If you pick a typing key on its own (a letter, Space…) Glass Chat asks first, because that key would stop typing in other apps. If another app already uses the keys, Glass Chat tells you and keeps the old shortcut. **Reset to ⌥A, ⌥T and ⌥Z** puts the originals back.
 
@@ -92,6 +93,8 @@ The ⌘ shortcuts work while the Glass Chat window is selected.
 4. **Most common cause on a new Mac:** macOS (15.4 and newer) asks before an app reads what you copy, and keeps asking on every copy. Open System Settings → Privacy & Security → **Paste from Other Apps** and set Glass Chat to **Allow**. Glass Chat shows a message with an **Open Settings** button when this is needed.
 5. Restart Glass Chat: menu bar icon → **Restart Glass Chat**.
 
+**Copying is still blocked in Safari.** Unlock Copying needs, once: Safari → Settings → Advanced → tick **Show features for web developers**, then the **Develop** menu → tick **Allow JavaScript from Apple Events**. The first time, macOS asks if Glass Chat may control Safari: click **Allow** (or later in System Settings → Privacy & Security → Automation). It can't reach frames embedded from another site, and text that is really a picture is copied with macOS Live Text instead.
+
 **I can't see the window.** At 20% it's faint, and at 0% it's invisible. Drag the Opacity slider in the menu bar icon up, or press Option+A and then ⌘] a few times.
 
 ## Update
@@ -114,7 +117,7 @@ This removes the app, the login item, its settings, its saved ChatGPT sign-in an
 
 ## Privacy
 
-Glass Chat talks only to chatgpt.com and the sign-in pages it uses, just like a browser would. It has no tracking, no analytics and no servers of its own. Your sign-in is stored on your Mac in Glass Chat's own browser storage, separate from Safari and Chrome. The whole app is one file, [`main.swift`](main.swift), if you want to check.
+Glass Chat talks only to chatgpt.com and the sign-in pages it uses, just like a browser would. It has no tracking, no analytics and no servers of its own. Your sign-in is stored on your Mac in Glass Chat's own browser storage, separate from Safari and Chrome. Unlock Copying runs a small script only in Safari's current tab and sends nothing anywhere. The whole app is two files, [`main.swift`](main.swift) and [`CopyUnlock.swift`](CopyUnlock.swift), if you want to check.
 
 ## License
 

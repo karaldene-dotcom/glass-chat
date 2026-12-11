@@ -25,7 +25,7 @@ fi
 echo "Building Glass Chat (takes about a minute)..."
 # Build first, replace the old app only once that worked: a failed build leaves the old version in place.
 BIN="$(mktemp -d)/GlassChat"
-swiftc -O -swift-version 5 main.swift -o "$BIN" 2> build-errors.log || {
+swiftc -O -swift-version 5 main.swift CopyUnlock.swift -o "$BIN" 2> build-errors.log || {
   echo "Build failed. Details are in build-errors.log"; exit 1; }
 rm -f build-errors.log
 pkill -x GlassChat 2>/dev/null || true
@@ -44,6 +44,7 @@ cat > "$APP/Contents/Info.plist" <<'EOF'
   <key>LSMinimumSystemVersion</key><string>13.0</string>
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
+  <key>NSAppleEventsUsageDescription</key><string>Glass Chat runs a small script in Safari's current tab so you can select and copy text.</string>
 </dict></plist>
 EOF
 plutil -insert GlassChatSource -string "$PWD" "$APP/Contents/Info.plist" # where "Check for Updates" finds this folder

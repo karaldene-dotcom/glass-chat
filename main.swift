@@ -85,6 +85,7 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
         statusItem.menu?.delegate = self // filled in menuNeedsUpdate, so checkmarks and labels are always current
         // macOS has no "clipboard changed" event, so check twice a second (cheap: just compares a counter).
         Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { _ in (NSApp.delegate as? App)?.checkClipboard() }
+        Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in (NSApp.delegate as? App)?.unlockTick() }
         show()
     }
 
@@ -151,6 +152,7 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
         add("\(panel.isVisible ? "Hide" : "Show") Glass Chat (\(shortcut(1).label))", #selector(menuShowHide), to: m)
         add("Auto-Send Copies (\(shortcut(2).label))", #selector(toggleAutoPaste), on: autoPaste, to: m)
         add("New Chat", #selector(newChat), to: m)
+        add("Unlock Copying in Safari", #selector(toggleUnlockCopy), on: unlockCopy, to: m)
         m.addItem(.separator())
 
         // Opacity slider right in the menu; the window changes live while you drag.
