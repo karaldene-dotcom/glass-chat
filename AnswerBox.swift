@@ -2,7 +2,7 @@
 // Like the dot it stays on screen when Glass Chat is hidden, until you close it (⌥B or the menu). Off until switched on.
 import AppKit
 
-let answerColor = NSColor(srgbRed: 0, green: 144 / 255, blue: 0, alpha: 1)
+let answerColor = NSColor(srgbRed: 0, green: 165 / 255, blue: 0, alpha: 1)
 
 let answerText: NSTextView = {
     let t = NSTextView()
