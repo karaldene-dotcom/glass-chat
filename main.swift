@@ -187,6 +187,16 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
             add("Background Color…", #selector(pickAnswerColor), to: colors)
             add("Text Color…", #selector(pickAnswerTextColor), to: colors)
             colors.addItem(.separator())
+            let now = currentLook, looks = savedLooks
+            if !looks.contains(now) { add("Save These Colors", #selector(saveLook), to: colors) }
+            for (i, look) in looks.enumerated() {
+                add(lookName(look), #selector(useLook(_:)), tag: i, on: look == now, to: colors).image = lookImage(look)
+                let remove = add("Remove \(lookName(look))", #selector(removeLook(_:)), tag: i, to: colors) // shown instead while Option is held
+                remove.image = lookImage(look)
+                remove.isAlternate = true
+                remove.keyEquivalentModifierMask = .option
+            }
+            colors.addItem(.separator())
             add("Reset Colors", #selector(resetAnswerColors), to: colors)
             submenu("Answer Box Colors", colors)
             func clearAfter(_ title: String, _ now: Int, _ action: Selector) {

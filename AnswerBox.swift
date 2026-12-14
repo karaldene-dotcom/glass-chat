@@ -129,8 +129,8 @@ extension App {
         guard let c = UserDefaults.standard.array(forKey: key) as? [Double], c.count == 3 else { return standard }
         return NSColor(srgbRed: c[0], green: c[1], blue: c[2], alpha: 1)
     }
-    var answerColor: NSColor { savedColor("answerColor", NSColor(srgbRed: 0, green: 165 / 255, blue: 0, alpha: 1)) }
-    var answerTextColor: NSColor { savedColor("answerTextColor", .white) }
+    var answerColor: NSColor { savedColor("answerColor", NSColor(srgbRed: 1 / 255, green: 160 / 255, blue: 31 / 255, alpha: 1)) }
+    var answerTextColor: NSColor { savedColor("answerTextColor", NSColor(srgbRed: 1, green: 1, blue: 1, alpha: 1)) }
 
     @objc func pickAnswerColor() {
         if !answerBackground { toggleAnswerBackground() } // otherwise there is nothing to see the color on
@@ -157,6 +157,35 @@ extension App {
         guard let c = c.usingColorSpace(.sRGB) else { return }
         UserDefaults.standard.set([c.redComponent, c.greenComponent, c.blueComponent].map { Double($0) }, forKey: key)
         if answerText.string.isEmpty { showAnswer("Answers look like this.") } else { updateAnswerLook(); startAnswerTimer() }
+    }
+
+    // What everyone starts with; changing, adding and removing only happens on their own Mac.
+    static let startLooks: [[Double]] = [[1 / 255, 160 / 255, 31 / 255, 1, 1, 1]]
+    // Saved looks to switch between: background and text together, as [r, g, b, r, g, b].
+    var savedLooks: [[Double]] {
+        get { (UserDefaults.standard.array(forKey: "answerSavedColors") as? [[Double]] ?? App.startLooks).filter { $0.count == 6 } }
+        set { UserDefaults.standard.set(newValue, forKey: "answerSavedColors") }
+    }
+    var currentLook: [Double] { [answerColor, answerTextColor].flatMap { [$0.redComponent, $0.greenComponent, $0.blueComponent].map { Double($0) } } }
+
+    @objc func saveLook() { if !savedLooks.contains(currentLook) { savedLooks.append(currentLook) } }
+    @objc func useLook(_ sender: NSMenuItem) {
+        let look = savedLooks[sender.tag]
+        UserDefaults.standard.set(Array(look[..<3]), forKey: "answerColor")
+        UserDefaults.standard.set(Array(look[3...]), forKey: "answerTextColor")
+        updateAnswerLook()
+    }
+    @objc func removeLook(_ sender: NSMenuItem) { savedLooks.remove(at: sender.tag) }
+
+    func lookName(_ look: [Double]) -> String { look[..<3].map { "\(Int(($0 * 255).rounded()))" }.joined(separator: ", ") }
+    func lookImage(_ look: [Double]) -> NSImage {
+        func color(_ i: Int) -> NSColor { NSColor(srgbRed: look[i], green: look[i + 1], blue: look[i + 2], alpha: 1) }
+        return NSImage(size: NSSize(width: 26, height: 16), flipped: false) { r in
+            color(0).setFill()
+            NSBezierPath(roundedRect: r, xRadius: 4, yRadius: 4).fill()
+            ("Aa" as NSString).draw(at: NSPoint(x: 5, y: 1), withAttributes: [.font: NSFont.systemFont(ofSize: 11, weight: .medium), .foregroundColor: color(3)])
+            return true
+        }
     }
 
     @objc func resetAnswerColors() {
