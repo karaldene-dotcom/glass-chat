@@ -3,41 +3,43 @@
 import AppKit
 import Carbon.HIToolbox
 
-let answerText: NSTextView = {
-    let t = NSTextView()
+// The whole box is a handle for moving it, also the text. (The answer is on the clipboard, so selecting it here isn't needed.)
+final class AnswerText: NSTextView { override var mouseDownCanMoveWindow: Bool { true } }
+
+let answerText: AnswerText = {
+    let t = AnswerText()
     t.isEditable = false
-    t.font = .systemFont(ofSize: 13)
-    t.drawsBackground = false // the window's own color shows through
-    t.textContainerInset = NSSize(width: 6, height: 3)
+    t.isSelectable = false
+    t.drawsBackground = false // the box's own color shows through
     t.autoresizingMask = [.width]
     t.setAccessibilityLabel("Latest answer")
     return t
 }()
 
 let answerPanel: Panel = {
+    // borderless: no title bar, no light line at the top, and it can be dragged much shorter than a window with a title bar
     // nonactivating: clicking or scrolling it doesn't take you out of the app you are in
     let p = Panel(contentRect: NSRect(x: 0, y: 0, width: 260, height: 140),
-                  styleMask: [.titled, .resizable, .utilityWindow, .nonactivatingPanel, .fullSizeContentView], backing: .buffered, defer: false)
-    // Just the green box: the title bar draws a light line at the top, so hide all of it, buttons included.
+                  styleMask: [.borderless, .resizable, .nonactivatingPanel], backing: .buffered, defer: false)
     p.title = "Answer"
-    p.standardWindowButton(.closeButton)?.superview?.superview?.isHidden = true
-    p.hasShadow = false
-    p.isMovableByWindowBackground = true // the empty strip above the text is the handle
     p.isOpaque = false
-    p.minSize = NSSize(width: 60, height: 32) // one line of text
+    p.backgroundColor = .clear
+    p.hasShadow = false
+    p.isMovableByWindowBackground = true
+    p.minSize = NSSize(width: 30, height: 8)
     p.level = .floating
     p.hidesOnDeactivate = false
     p.canHide = false
     p.becomesKeyOnlyIfNeeded = true
     p.isReleasedWhenClosed = false
     p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-    let box = NSView(frame: NSRect(origin: .zero, size: p.frame.size))
-    let strip: CGFloat = 10
-    let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: box.frame.width, height: box.frame.height - strip))
+    let box = NSView(frame: NSRect(origin: .zero, size: p.frame.size)) // carries the color and round corners; a scroll view loses them on redraw
+    box.wantsLayer = true
+    box.layer?.masksToBounds = true
+    let scroll = NSScrollView(frame: box.bounds)
     scroll.autoresizingMask = [.width, .height]
-    scroll.automaticallyAdjustsContentInsets = false
     scroll.hasVerticalScroller = true
-    scroll.autohidesScrollers = true
+    scroll.scrollerStyle = .overlay
     scroll.drawsBackground = false
     answerText.frame = NSRect(origin: .zero, size: scroll.contentSize)
     scroll.documentView = answerText
@@ -47,8 +49,18 @@ let answerPanel: Panel = {
         p.setFrameOrigin(NSPoint(x: s.maxX - p.frame.width - 14, y: s.minY + 14))
     }
     p.setFrameAutosaveName("answer")
+    NotificationCenter.default.addObserver(forName: NSWindow.didResizeNotification, object: p, queue: .main) { _ in fitAnswerText(p) }
+    fitAnswerText(p)
     return p
 }()
+
+// A box too short for one normal line gets smaller text, so one line always fits.
+func fitAnswerText(_ p: NSWindow) {
+    let h = p.frame.height, inset = min(3, h * 0.08)
+    answerText.textContainerInset = NSSize(width: 6, height: inset)
+    answerText.font = .systemFont(ofSize: min(13, (h - 2 * inset) / 1.25))
+    p.contentView?.layer?.cornerRadius = min(10, h / 3)
+}
 
 extension App {
     var answerBox: Bool { UserDefaults.standard.bool(forKey: "answerBox") }
@@ -161,7 +173,7 @@ extension App {
         updateClearKey()
         answerText.textColor = answerTextColor
         // Without a background a trace of color stays: macOS sends clicks straight through fully clear windows, so no moving or scrolling.
-        answerPanel.backgroundColor = answerBackground ? answerColor : answerColor.withAlphaComponent(0.01)
+        answerPanel.contentView?.layer?.backgroundColor = answerColor.withAlphaComponent(answerBackground ? 1 : 0.01).cgColor
         // A box you can't see shouldn't block clicks on what's underneath.
         answerPanel.ignoresMouseEvents = answerPanel.alphaValue == 0 || (!answerBackground && answerText.string.isEmpty)
     }
