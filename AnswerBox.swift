@@ -74,7 +74,6 @@ extension App {
         guard answerBox else { return }
         applyAnswerOpacity(UserDefaults.standard.object(forKey: "answerOpacity") as? CGFloat ?? 1)
         answerPanel.orderFrontRegardless()
-        if answerText.string.isEmpty { clearAnswer() } // puts the sample text in, if that's on
         startAnswerTimer()
     }
 
@@ -102,30 +101,19 @@ extension App {
         answerTimer?.invalidate()
         let words = answerText.string.split(whereSeparator: \.isWhitespace).count
         let seconds = words <= 5 ? answerSeconds : answerLongSeconds
-        guard answerBox, seconds > 0, hasAnswer else { return }
+        guard answerBox, seconds > 0, words > 0 else { return }
         answerTimer = .scheduledTimer(withTimeInterval: TimeInterval(seconds), repeats: false) { [self] _ in clearAnswer() }
-    }
-
-    // Sample text: "hello" stands in the box while there is no answer, to see what it looks like.
-    var answerSample: Bool { UserDefaults.standard.bool(forKey: "answerSample") }
-    var emptyText: String { answerSample ? "hello" : "" }
-    var hasAnswer: Bool { !answerText.string.isEmpty && answerText.string != emptyText }
-
-    @objc func toggleAnswerSample() {
-        let had = hasAnswer
-        UserDefaults.standard.set(!answerSample, forKey: "answerSample")
-        if !had { clearAnswer() }
     }
 
     func clearAnswer() {
         answerTimer?.invalidate()
-        answerText.string = emptyText
+        answerText.string = ""
         updateAnswerLook()
     }
 
     // The clear key is taken only while there is an answer to clear, so a single key like § still types the rest of the time.
     func updateClearKey() {
-        if answerBox && hasAnswer { register(5) }
+        if answerBox && !answerText.string.isEmpty { register(5) }
         else if let key = hotKeys.removeValue(forKey: 5) { UnregisterEventHotKey(key) }
     }
 
