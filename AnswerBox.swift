@@ -1,13 +1,15 @@
-// Answer Box: a small white window that always shows ChatGPT's latest answer to an auto-sent copy.
+// Answer Box: a small green window that always shows ChatGPT's latest answer to an auto-sent copy.
 // Like the dot it stays on screen when Glass Chat is hidden, until you close it. Off until switched on in the menu.
 import AppKit
+
+let answerColor = NSColor(srgbRed: 0, green: 144 / 255, blue: 0, alpha: 1)
 
 let answerText: NSTextView = {
     let t = NSTextView()
     t.isEditable = false
     t.font = .systemFont(ofSize: 13)
     t.textColor = .black
-    t.backgroundColor = .white
+    t.backgroundColor = answerColor
     t.textContainerInset = NSSize(width: 6, height: 6)
     t.autoresizingMask = [.width]
     t.setAccessibilityLabel("Latest answer")
@@ -19,7 +21,7 @@ let answerPanel: Panel = {
     let p = Panel(contentRect: NSRect(x: 0, y: 0, width: 260, height: 140),
                   styleMask: [.titled, .closable, .resizable, .utilityWindow, .nonactivatingPanel], backing: .buffered, defer: false)
     p.title = "Answer"
-    p.backgroundColor = .white
+    p.backgroundColor = answerColor
     p.titlebarAppearsTransparent = true
     p.minSize = NSSize(width: 120, height: 60)
     p.level = .floating
