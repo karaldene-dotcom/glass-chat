@@ -71,18 +71,25 @@ extension App {
         startAnswerTimer()
     }
 
-    var answerSeconds: Int { UserDefaults.standard.object(forKey: "answerSeconds") as? Int ?? 5 } // 0 = never clear
+    var answerSeconds: Int { UserDefaults.standard.object(forKey: "answerSeconds") as? Int ?? 5 } // up to 5 words; 0 = never clear
+    var answerLongSeconds: Int { UserDefaults.standard.object(forKey: "answerLongSeconds") as? Int ?? 30 }
 
     @objc func setAnswerSeconds(_ sender: NSMenuItem) {
         UserDefaults.standard.set(sender.tag, forKey: "answerSeconds")
+        startAnswerTimer()
+    }
+    @objc func setAnswerLongSeconds(_ sender: NSMenuItem) {
+        UserDefaults.standard.set(sender.tag, forKey: "answerLongSeconds")
         startAnswerTimer()
     }
 
     // Counts only while the box is open, so an answer that came while it was closed can still be read.
     func startAnswerTimer() {
         answerTimer?.invalidate()
-        guard answerBox, answerSeconds > 0, !answerText.string.isEmpty else { return }
-        answerTimer = .scheduledTimer(withTimeInterval: TimeInterval(answerSeconds), repeats: false) { [self] _ in
+        let words = answerText.string.split(whereSeparator: \.isWhitespace).count
+        let seconds = words <= 5 ? answerSeconds : answerLongSeconds
+        guard answerBox, seconds > 0, words > 0 else { return }
+        answerTimer = .scheduledTimer(withTimeInterval: TimeInterval(seconds), repeats: false) { [self] _ in
             answerText.string = ""
             updateAnswerLook()
         }
