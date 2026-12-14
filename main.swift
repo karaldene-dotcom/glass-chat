@@ -181,6 +181,13 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
         if answerBox {
             answerOpacityLabel = slider(answerPanel.alphaValue, "Answer Box opacity", #selector(answerOpacitySlid(_:)))
             applyAnswerOpacity(answerPanel.alphaValue)
+            let colors = NSMenu()
+            add("Show Background", #selector(toggleAnswerBackground), on: answerBackground, to: colors)
+            add("Background Color…", #selector(pickAnswerColor), to: colors)
+            add("Text Color…", #selector(pickAnswerTextColor), to: colors)
+            colors.addItem(.separator())
+            add("Reset Colors", #selector(resetAnswerColors), to: colors)
+            submenu("Answer Box Colors", colors)
             let times = NSMenu()
             for s in [3, 5, 10, 20, 30, 60, 0] {
                 add(s == 0 ? "Never" : "\(s) seconds", #selector(setAnswerSeconds(_:)), tag: s, on: s == answerSeconds, to: times)

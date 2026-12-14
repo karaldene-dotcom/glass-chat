@@ -1,15 +1,12 @@
-// Answer Box: a small green window that always shows ChatGPT's latest answer to an auto-sent copy.
+// Answer Box: a small window that always shows ChatGPT's latest answer to an auto-sent copy.
 // Like the dot it stays on screen when Glass Chat is hidden, until you close it (⌥B or the menu). Off until switched on.
 import AppKit
-
-let answerColor = NSColor(srgbRed: 0, green: 165 / 255, blue: 0, alpha: 1)
 
 let answerText: NSTextView = {
     let t = NSTextView()
     t.isEditable = false
     t.font = .systemFont(ofSize: 13)
-    t.textColor = .white
-    t.backgroundColor = answerColor
+    t.drawsBackground = false // the window's own color shows through
     t.textContainerInset = NSSize(width: 6, height: 6)
     t.autoresizingMask = [.width]
     t.setAccessibilityLabel("Latest answer")
@@ -25,7 +22,7 @@ let answerPanel: Panel = {
     p.standardWindowButton(.closeButton)?.superview?.superview?.isHidden = true
     p.hasShadow = false
     p.isMovableByWindowBackground = true // the empty strip above the text is the handle
-    p.backgroundColor = answerColor
+    p.isOpaque = false
     p.minSize = NSSize(width: 120, height: 60)
     p.level = .floating
     p.hidesOnDeactivate = false
@@ -39,6 +36,7 @@ let answerPanel: Panel = {
     scroll.autoresizingMask = [.width, .height]
     scroll.automaticallyAdjustsContentInsets = false
     scroll.hasVerticalScroller = true
+    scroll.autohidesScrollers = true
     scroll.drawsBackground = false
     answerText.frame = NSRect(origin: .zero, size: scroll.contentSize)
     scroll.documentView = answerText
@@ -69,6 +67,7 @@ extension App {
     func showAnswer(_ text: String) {
         answerText.string = text
         answerText.scroll(.zero)
+        updateAnswerLook()
         startAnswerTimer()
     }
 
@@ -83,7 +82,10 @@ extension App {
     func startAnswerTimer() {
         answerTimer?.invalidate()
         guard answerBox, answerSeconds > 0, !answerText.string.isEmpty else { return }
-        answerTimer = .scheduledTimer(withTimeInterval: TimeInterval(answerSeconds), repeats: false) { _ in answerText.string = "" }
+        answerTimer = .scheduledTimer(withTimeInterval: TimeInterval(answerSeconds), repeats: false) { [self] _ in
+            answerText.string = ""
+            updateAnswerLook()
+        }
     }
 
     @objc func answerOpacitySlid(_ sender: NSSlider) {
@@ -91,9 +93,64 @@ extension App {
         UserDefaults.standard.set(sender.doubleValue, forKey: "answerOpacity")
     }
 
+    var answerBackground: Bool { UserDefaults.standard.object(forKey: "answerBackground") as? Bool ?? true }
+
+    // Saved as [red, green, blue], 0 to 1.
+    func savedColor(_ key: String, _ standard: NSColor) -> NSColor {
+        guard let c = UserDefaults.standard.array(forKey: key) as? [Double], c.count == 3 else { return standard }
+        return NSColor(srgbRed: c[0], green: c[1], blue: c[2], alpha: 1)
+    }
+    var answerColor: NSColor { savedColor("answerColor", NSColor(srgbRed: 0, green: 165 / 255, blue: 0, alpha: 1)) }
+    var answerTextColor: NSColor { savedColor("answerTextColor", .white) }
+
+    @objc func pickAnswerColor() {
+        if !answerBackground { toggleAnswerBackground() } // otherwise there is nothing to see the color on
+        openColorPicker(answerColor, #selector(answerColorPicked(_:)))
+    }
+    @objc func pickAnswerTextColor() { openColorPicker(answerTextColor, #selector(answerTextColorPicked(_:))) }
+
+    func openColorPicker(_ now: NSColor, _ action: Selector) {
+        if answerText.string.isEmpty { showAnswer("Answers look like this.") }
+        let p = NSColorPanel.shared
+        p.setTarget(nil) // setting the starting color must not count as picking one
+        p.showsAlpha = false
+        p.color = now
+        p.setTarget(self)
+        p.setAction(action)
+        p.level = .floating
+        NSApp.activate(ignoringOtherApps: true)
+        p.makeKeyAndOrderFront(nil)
+    }
+    @objc func answerColorPicked(_ p: NSColorPanel) { saveColor(p.color, "answerColor") }
+    @objc func answerTextColorPicked(_ p: NSColorPanel) { saveColor(p.color, "answerTextColor") }
+
+    func saveColor(_ c: NSColor, _ key: String) {
+        guard let c = c.usingColorSpace(.sRGB) else { return }
+        UserDefaults.standard.set([c.redComponent, c.greenComponent, c.blueComponent].map { Double($0) }, forKey: key)
+        if answerText.string.isEmpty { showAnswer("Answers look like this.") } else { updateAnswerLook(); startAnswerTimer() }
+    }
+
+    @objc func resetAnswerColors() {
+        ["answerColor", "answerTextColor"].forEach { UserDefaults.standard.removeObject(forKey: $0) }
+        updateAnswerLook()
+    }
+
+    @objc func toggleAnswerBackground() {
+        UserDefaults.standard.set(!answerBackground, forKey: "answerBackground")
+        updateAnswerLook()
+    }
+
+    func updateAnswerLook() {
+        answerText.textColor = answerTextColor
+        // Without a background a trace of color stays: macOS sends clicks straight through fully clear windows, so no moving or scrolling.
+        answerPanel.backgroundColor = answerBackground ? answerColor : answerColor.withAlphaComponent(0.01)
+        // A box you can't see shouldn't block clicks on what's underneath.
+        answerPanel.ignoresMouseEvents = answerPanel.alphaValue == 0 || (!answerBackground && answerText.string.isEmpty)
+    }
+
     func applyAnswerOpacity(_ a: CGFloat) {
         answerPanel.alphaValue = a
-        answerPanel.ignoresMouseEvents = a == 0 // an invisible box shouldn't block clicks on what's underneath
+        updateAnswerLook()
         answerOpacityLabel?.stringValue = "Answer Box opacity: \(Int((a * 100).rounded()))%"
     }
 }
