@@ -54,7 +54,7 @@ Glass Chat puts a small speech-bubble icon in the menu bar (top right of your sc
 - Turn **Unlock Copying in Safari** on or off (on by default). While Safari is in front, Glass Chat lets you select, copy and right-click on pages that block it, also under invisible layers over text and inside embedded frames from the same site. It needs one Safari setting, see [Troubleshooting](#troubleshooting).
 - Turn **Find Box in Safari** on or off (off at first). Safari's own ⌘F darkens the whole page. This small box doesn't: it marks the matches, and the mouse pointer jumps to the current one. Enter goes to the next match, Shift+Enter back, Esc closes. It skips site headers, footers, menus and sidebars, and only scrolls when no match is on screen. It also replaces a site's own ⌘F box; press ⌘F a second time to get that one (or Safari's). Google Docs keeps its own. It needs the same Safari setting as Unlock Copying.
 - Drag the **Opacity** slider, from 0% (invisible) to 100% (fully solid). The window changes as you drag. At 0% clicks go straight through the window.
-- Change the **Shortcuts**: click one, then press the keys you want. That can be a combination like ⌥A, or **one key on its own** like F5. If you pick a typing key on its own (a letter, Space…) Glass Chat asks first, because that key would stop typing in other apps. If another app already uses the keys, Glass Chat tells you and keeps the old shortcut. **Reset to ⌥A, ⌥T, ⌥Z and ⌥B** puts the originals back.
+- Change the **Shortcuts**: click one, then press the keys you want. That can be a combination like ⌥A, or **one key on its own** like F5. If you pick a typing key on its own (a letter, Space…) Glass Chat asks first, because that key would stop typing in other apps. If another app already uses the keys, Glass Chat tells you and keeps the old shortcut. **Reset to ⌥A, ⌥T, ⌥Z, ⌥B and ⌥X** puts the originals back.
 
   On a MacBook, the F keys control brightness, volume and so on by default. Hold **fn** while pressing one, or turn on System Settings → Keyboard → Keyboard Shortcuts → Function Keys → "Use F1, F2, etc. keys as standard function keys".
 - **Check for Updates…** (see [Update](#update))
@@ -63,7 +63,7 @@ Glass Chat puts a small speech-bubble icon in the menu bar (top right of your sc
 
 ## Shortcuts
 
-These are the defaults; you can change the first four from the menu bar icon.
+These are the defaults; you can change the first five from the menu bar icon.
 
 | Keys | What it does |
 |---|---|
@@ -71,6 +71,7 @@ These are the defaults; you can change the first four from the menu bar icon.
 | **Option+Z** | Opacity to 0% (invisible) and, on the next press, back to what it was (anywhere) |
 | **Option+T** | Turn auto-send (and answer-to-clipboard) on / off (anywhere). The faint dot in the bottom-right corner shows it: green = ready, blue = ChatGPT is answering, gray = off. |
 | **Option+B** | Open / close the Answer Box (anywhere) |
+| **Option+X** | Clear the answer in the Answer Box right away (anywhere, only while an answer is showing) |
 | **⌘[** / **⌘]** | More see-through / more solid (0% to 100%) |
 | **⌘W** | Hide (keeps the chat) |
 | Red close button | Ends the chat. Next time starts fresh. |

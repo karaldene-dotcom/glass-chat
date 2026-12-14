@@ -1,6 +1,7 @@
 // Answer Box: a small window that always shows ChatGPT's latest answer to an auto-sent copy.
 // Like the dot it stays on screen when Glass Chat is hidden, until you close it (⌥B or the menu). Off until switched on.
 import AppKit
+import Carbon.HIToolbox
 
 let answerText: NSTextView = {
     let t = NSTextView()
@@ -54,7 +55,7 @@ extension App {
 
     @objc func toggleAnswerBox() {
         UserDefaults.standard.set(!answerBox, forKey: "answerBox")
-        if answerBox { showAnswerBox() } else { answerPanel.orderOut(nil); answerTimer?.invalidate() }
+        if answerBox { showAnswerBox() } else { answerPanel.orderOut(nil); answerTimer?.invalidate(); updateClearKey() }
     }
 
     func showAnswerBox() {
@@ -89,10 +90,19 @@ extension App {
         let words = answerText.string.split(whereSeparator: \.isWhitespace).count
         let seconds = words <= 5 ? answerSeconds : answerLongSeconds
         guard answerBox, seconds > 0, words > 0 else { return }
-        answerTimer = .scheduledTimer(withTimeInterval: TimeInterval(seconds), repeats: false) { [self] _ in
-            answerText.string = ""
-            updateAnswerLook()
-        }
+        answerTimer = .scheduledTimer(withTimeInterval: TimeInterval(seconds), repeats: false) { [self] _ in clearAnswer() }
+    }
+
+    func clearAnswer() {
+        answerTimer?.invalidate()
+        answerText.string = ""
+        updateAnswerLook()
+    }
+
+    // The clear key is taken only while there is an answer to clear, so a single key like § still types the rest of the time.
+    func updateClearKey() {
+        if answerBox && !answerText.string.isEmpty { register(5) }
+        else if let key = hotKeys.removeValue(forKey: 5) { UnregisterEventHotKey(key) }
     }
 
     @objc func answerOpacitySlid(_ sender: NSSlider) {
@@ -148,6 +158,7 @@ extension App {
     }
 
     func updateAnswerLook() {
+        updateClearKey()
         answerText.textColor = answerTextColor
         // Without a background a trace of color stays: macOS sends clicks straight through fully clear windows, so no moving or scrolling.
         answerPanel.backgroundColor = answerBackground ? answerColor : answerColor.withAlphaComponent(0.01)
