@@ -19,13 +19,13 @@ let answerText: NSTextView = {
 let answerPanel: Panel = {
     // nonactivating: clicking or scrolling it doesn't take you out of the app you are in
     let p = Panel(contentRect: NSRect(x: 0, y: 0, width: 260, height: 140),
-                  styleMask: [.titled, .resizable, .utilityWindow, .nonactivatingPanel], backing: .buffered, defer: false)
-    // No visible title or buttons; the empty strip at the top is the handle for moving it.
+                  styleMask: [.titled, .resizable, .utilityWindow, .nonactivatingPanel, .fullSizeContentView], backing: .buffered, defer: false)
+    // Just the green box: the title bar draws a light line at the top, so hide all of it, buttons included.
     p.title = "Answer"
-    p.titleVisibility = .hidden
-    [.closeButton, .miniaturizeButton, .zoomButton].forEach { p.standardWindowButton($0)?.isHidden = true }
+    p.standardWindowButton(.closeButton)?.superview?.superview?.isHidden = true
+    p.hasShadow = false
+    p.isMovableByWindowBackground = true // the empty strip above the text is the handle
     p.backgroundColor = answerColor
-    p.titlebarAppearsTransparent = true
     p.minSize = NSSize(width: 120, height: 60)
     p.level = .floating
     p.hidesOnDeactivate = false
@@ -33,12 +33,17 @@ let answerPanel: Panel = {
     p.becomesKeyOnlyIfNeeded = true
     p.isReleasedWhenClosed = false
     p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
-    let scroll = NSScrollView()
+    let box = NSView(frame: NSRect(origin: .zero, size: p.frame.size))
+    let strip: CGFloat = 18
+    let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: box.frame.width, height: box.frame.height - strip))
+    scroll.autoresizingMask = [.width, .height]
+    scroll.automaticallyAdjustsContentInsets = false
     scroll.hasVerticalScroller = true
     scroll.drawsBackground = false
     answerText.frame = NSRect(origin: .zero, size: scroll.contentSize)
     scroll.documentView = answerText
-    p.contentView = scroll
+    box.addSubview(scroll)
+    p.contentView = box
     if !p.setFrameUsingName("answer"), let s = NSScreen.screens.first?.visibleFrame { // first time: bottom right, above the dot
         p.setFrameOrigin(NSPoint(x: s.maxX - p.frame.width - 14, y: s.minY + 14))
     }
