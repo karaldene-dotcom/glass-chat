@@ -1,11 +1,13 @@
 // Find Without Dimming: Safari darkens the whole page while its own ⌘F is open, and has no setting for it.
 // This gives ⌘F on web pages a small find box that only marks the matches. Runs in the page, next to Unlock Copying.
-// The mouse pointer jumps to the current match. Sites with their own ⌘F keep it. Everything the page script can't reach (address bar, PDFs, frames) still gets Safari's.
+// The mouse pointer jumps to the current match. It also replaces a site's own ⌘F; pressing ⌘F again while typing in the box
+// opens that one (or Safari's). Everything the page script can't reach (address bar, PDFs, frames) still gets Safari's.
 import AppKit
 
 let findJS = #"""
 (() => {
 window.__glassFind = true;
+if (location.hostname === 'docs.google.com') return; // draws its text as a picture, only its own find can read it
 if (window.__glassFindBox || !document.documentElement || !window.Highlight || !CSS.highlights || !document.adoptedStyleSheets) return;
 window.__glassFindBox = 1;
 
@@ -23,8 +25,14 @@ button{all:unset;width:26px;height:24px;border-radius:6px;text-align:center;curs
 button:hover{background:#0001}
 button:focus-visible{box-shadow:0 0 0 2px #0a84ff}
 @media (prefers-color-scheme:dark){div{background:#2c2c2e;color:#f5f5f7;border-color:#fff3}span{color:#aeaeb2}button:hover{background:#fff2}}`)];
-root.innerHTML = '<div role="search"><input type="text" aria-label="Find on page" placeholder="Find on page" autocomplete="off" autocapitalize="off" spellcheck="false"><span role="status"></span><button aria-label="Previous match">‹</button><button aria-label="Next match">›</button><button aria-label="Close">✕</button></div>';
-const input = root.querySelector('input'), count = root.querySelector('span'), [prevB, nextB, closeB] = root.querySelectorAll('button');
+// Built piece by piece: sites like YouTube forbid setting innerHTML.
+const make = (tag, attrs, text = '') => { const e = document.createElement(tag); for (const k in attrs) e.setAttribute(k, attrs[k]); e.textContent = text; return e; };
+const input = make('input', { type: 'text', 'aria-label': 'Find on page', placeholder: 'Find on page', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' });
+const count = make('span', { role: 'status' });
+const prevB = make('button', { 'aria-label': 'Previous match' }, '‹'), nextB = make('button', { 'aria-label': 'Next match' }, '›'), closeB = make('button', { 'aria-label': 'Close' }, '✕');
+const bar = make('div', { role: 'search' });
+bar.append(input, count, prevB, nextB, closeB);
+root.append(bar);
 let matches = [], now = -1, timer = 0, before = null, mouseAt = 0;
 
 // Same length in and out, so positions still fit: lower case, and accents don't matter (like Safari's own find).
@@ -102,7 +110,7 @@ window.__glassAsk = () => {
 };
 
 const open = () => {
-  if (!host.isConnected) { before = document.activeElement; document.documentElement.append(host); if (input.value) search(); }
+  if (!host.isConnected) { before = document.activeElement; (document.querySelector('dialog:modal') || document.documentElement).append(host); if (input.value) search(); }
   input.focus(); input.select();
 };
 const close = () => {
@@ -120,25 +128,29 @@ prevB.addEventListener('click', () => step(-1));
 nextB.addEventListener('click', () => step(1));
 closeB.addEventListener('click', close);
 
+// Pop-ups that keep the focus to themselves must not notice that the box has it, or they take it back.
+['focusin', 'focusout', 'focus', 'blur'].forEach(t => window.addEventListener(t, e => {
+  if (e.target === host || e.relatedTarget === host) e.stopImmediatePropagation(); }, true));
 // Typing in the box must not trigger the site's own one-key shortcuts.
 ['keydown', 'keypress', 'keyup'].forEach(t => window.addEventListener(t, e => {
-  if (e.target !== host) return;
+  const cmd = e.metaKey && !e.ctrlKey && !e.altKey, key = (e.key || '').toLowerCase();
+  const find = t === 'keydown' && cmd && key === 'f' && !e.shiftKey;
+  if (e.target !== host) {
+    if (find && window.__glassFind) { e.preventDefault(); e.stopImmediatePropagation(); open(); }
+    return;
+  }
+  if (find) { close(); return; } // second ⌘F: let the site or Safari have it
   e.stopImmediatePropagation();
   if (t !== 'keydown' || e.isComposing) return;
-  const cmd = e.metaKey && !e.ctrlKey && !e.altKey, key = e.key.toLowerCase();
   if (key === 'escape') { e.preventDefault(); close(); }
   else if (key === 'enter' && root.activeElement === input) { e.preventDefault(); step(e.shiftKey ? -1 : 1); }
   else if (cmd && key === 'g') { e.preventDefault(); step(e.shiftKey ? -1 : 1); }
-  else if (cmd && key === 'f' && !e.shiftKey) { e.preventDefault(); open(); }
 }, true));
-// Last in line on purpose: if the site handled ⌘F itself, leave it alone.
 window.addEventListener('keydown', e => {
-  if (e.defaultPrevented || !e.metaKey || e.ctrlKey || e.altKey) return;
-  const key = e.key.toLowerCase();
-  if (key === 'f' && !e.shiftKey && window.__glassFind) { e.preventDefault(); open(); }
-  else if (key === 'g' && host.isConnected) { e.preventDefault(); step(e.shiftKey ? -1 : 1); }
+  if (e.defaultPrevented || !host.isConnected) return;
+  if (e.key === 'Escape') close();
+  else if (e.metaKey && !e.ctrlKey && !e.altKey && e.key.toLowerCase() === 'g') { e.preventDefault(); step(e.shiftKey ? -1 : 1); }
 });
-window.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.defaultPrevented && host.isConnected) close(); });
 })();
 """#
 

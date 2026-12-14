@@ -25,7 +25,7 @@ fi
 echo "Building Glass Chat (takes about a minute)..."
 # Build first, replace the old app only once that worked: a failed build leaves the old version in place.
 BIN="$(mktemp -d)/GlassChat"
-swiftc -O -swift-version 5 main.swift CopyUnlock.swift FindBox.swift -o "$BIN" 2> build-errors.log || {
+swiftc -O -swift-version 5 main.swift CopyUnlock.swift FindBox.swift AnswerBox.swift -o "$BIN" 2> build-errors.log || {
   echo "Build failed. Details are in build-errors.log"; exit 1; }
 rm -f build-errors.log
 pkill -x GlassChat 2>/dev/null || true

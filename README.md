@@ -50,8 +50,9 @@ Glass Chat puts a small speech-bubble icon in the menu bar (top right of your sc
 - Show or hide Glass Chat
 - Turn **Auto-Send Copies** on or off (a checkmark shows it's on)
 - Start a **New Chat** (a really empty one: text left over in ChatGPT's message box from before is cleared, also when you use ChatGPT's own New chat button)
+- Turn the **Answer Box** on or off (off at first): a small white window that always shows ChatGPT's latest answer to something you copied. It stays on screen when Glass Chat is hidden, until you close it. Drag and resize it like any window. While it's open, the menu has a second slider for its own opacity.
 - Turn **Unlock Copying in Safari** on or off (on by default). While Safari is in front, Glass Chat lets you select, copy and right-click on pages that block it, also under invisible layers over text and inside embedded frames from the same site. It needs one Safari setting, see [Troubleshooting](#troubleshooting).
-- Turn **Find Box in Safari** on or off (off at first). Safari's own ⌘F darkens the whole page. This small box doesn't: it marks the matches, and the mouse pointer jumps to the current one. Enter goes to the next match, Shift+Enter back, Esc closes. It skips site headers, footers, menus and sidebars, and only scrolls when no match is on screen. You can still get Safari's own box from Edit → Find. It needs the same Safari setting as Unlock Copying.
+- Turn **Find Box in Safari** on or off (off at first). Safari's own ⌘F darkens the whole page. This small box doesn't: it marks the matches, and the mouse pointer jumps to the current one. Enter goes to the next match, Shift+Enter back, Esc closes. It skips site headers, footers, menus and sidebars, and only scrolls when no match is on screen. It also replaces a site's own ⌘F box; press ⌘F a second time to get that one (or Safari's). Google Docs keeps its own. It needs the same Safari setting as Unlock Copying.
 - Drag the **Opacity** slider, from 0% (invisible) to 100% (fully solid). The window changes as you drag. At 0% clicks go straight through the window.
 - Change the **Shortcuts**: click one, then press the keys you want. That can be a combination like ⌥A, or **one key on its own** like F5. If you pick a typing key on its own (a letter, Space…) Glass Chat asks first, because that key would stop typing in other apps. If another app already uses the keys, Glass Chat tells you and keeps the old shortcut. **Reset to ⌥A, ⌥T and ⌥Z** puts the originals back.
 
@@ -118,7 +119,7 @@ This removes the app, the login item, its settings, its saved ChatGPT sign-in an
 
 ## Privacy
 
-Glass Chat talks only to chatgpt.com and the sign-in pages it uses, just like a browser would. It has no tracking, no analytics and no servers of its own. Your sign-in is stored on your Mac in Glass Chat's own browser storage, separate from Safari and Chrome. Unlock Copying and Find Box run a small script only in Safari's current tab and send nothing anywhere. The whole app is three files, [`main.swift`](main.swift), [`CopyUnlock.swift`](CopyUnlock.swift) and [`FindBox.swift`](FindBox.swift), if you want to check.
+Glass Chat talks only to chatgpt.com and the sign-in pages it uses, just like a browser would. It has no tracking, no analytics and no servers of its own. Your sign-in is stored on your Mac in Glass Chat's own browser storage, separate from Safari and Chrome. Unlock Copying and Find Box run a small script only in Safari's current tab and send nothing anywhere. The whole app is four files, [`main.swift`](main.swift), [`CopyUnlock.swift`](CopyUnlock.swift), [`FindBox.swift`](FindBox.swift) and [`AnswerBox.swift`](AnswerBox.swift), if you want to check.
 
 ## License
 
