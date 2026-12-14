@@ -7,7 +7,7 @@ let answerText: NSTextView = {
     t.isEditable = false
     t.font = .systemFont(ofSize: 13)
     t.drawsBackground = false // the window's own color shows through
-    t.textContainerInset = NSSize(width: 6, height: 6)
+    t.textContainerInset = NSSize(width: 6, height: 3)
     t.autoresizingMask = [.width]
     t.setAccessibilityLabel("Latest answer")
     return t
@@ -23,7 +23,7 @@ let answerPanel: Panel = {
     p.hasShadow = false
     p.isMovableByWindowBackground = true // the empty strip above the text is the handle
     p.isOpaque = false
-    p.minSize = NSSize(width: 120, height: 60)
+    p.minSize = NSSize(width: 60, height: 32) // one line of text
     p.level = .floating
     p.hidesOnDeactivate = false
     p.canHide = false
@@ -31,7 +31,7 @@ let answerPanel: Panel = {
     p.isReleasedWhenClosed = false
     p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
     let box = NSView(frame: NSRect(origin: .zero, size: p.frame.size))
-    let strip: CGFloat = 18
+    let strip: CGFloat = 10
     let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: box.frame.width, height: box.frame.height - strip))
     scroll.autoresizingMask = [.width, .height]
     scroll.automaticallyAdjustsContentInsets = false
