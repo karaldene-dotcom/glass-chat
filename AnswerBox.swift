@@ -74,6 +74,7 @@ extension App {
         guard answerBox else { return }
         applyAnswerOpacity(UserDefaults.standard.object(forKey: "answerOpacity") as? CGFloat ?? 1)
         answerPanel.orderFrontRegardless()
+        if answerText.string.isEmpty { clearAnswer() } // puts the sample text in, if that's on
         startAnswerTimer()
     }
 
@@ -101,19 +102,30 @@ extension App {
         answerTimer?.invalidate()
         let words = answerText.string.split(whereSeparator: \.isWhitespace).count
         let seconds = words <= 5 ? answerSeconds : answerLongSeconds
-        guard answerBox, seconds > 0, words > 0 else { return }
+        guard answerBox, seconds > 0, hasAnswer else { return }
         answerTimer = .scheduledTimer(withTimeInterval: TimeInterval(seconds), repeats: false) { [self] _ in clearAnswer() }
+    }
+
+    // Sample text: "hello" stands in the box while there is no answer, to see what it looks like.
+    var answerSample: Bool { UserDefaults.standard.bool(forKey: "answerSample") }
+    var emptyText: String { answerSample ? "hello" : "" }
+    var hasAnswer: Bool { !answerText.string.isEmpty && answerText.string != emptyText }
+
+    @objc func toggleAnswerSample() {
+        let had = hasAnswer
+        UserDefaults.standard.set(!answerSample, forKey: "answerSample")
+        if !had { clearAnswer() }
     }
 
     func clearAnswer() {
         answerTimer?.invalidate()
-        answerText.string = ""
+        answerText.string = emptyText
         updateAnswerLook()
     }
 
     // The clear key is taken only while there is an answer to clear, so a single key like § still types the rest of the time.
     func updateClearKey() {
-        if answerBox && !answerText.string.isEmpty { register(5) }
+        if answerBox && hasAnswer { register(5) }
         else if let key = hotKeys.removeValue(forKey: 5) { UnregisterEventHotKey(key) }
     }
 
@@ -121,16 +133,6 @@ extension App {
         applyAnswerOpacity(CGFloat(sender.doubleValue))
         UserDefaults.standard.set(sender.doubleValue, forKey: "answerOpacity")
     }
-
-    var answerTextOpacity: CGFloat { UserDefaults.standard.object(forKey: "answerTextOpacity") as? CGFloat ?? 1 }
-
-    @objc func answerTextOpacitySlid(_ sender: NSSlider) {
-        UserDefaults.standard.set(sender.doubleValue, forKey: "answerTextOpacity")
-        if answerText.string.isEmpty { showAnswer("Answers look like this.") }
-        updateAnswerLook()
-        updateTextOpacityLabel()
-    }
-    func updateTextOpacityLabel() { answerTextOpacityLabel?.stringValue = "Answer text opacity: \(Int((answerTextOpacity * 100).rounded()))%" }
 
     var answerBackground: Bool { UserDefaults.standard.object(forKey: "answerBackground") as? Bool ?? true }
 
@@ -210,11 +212,11 @@ extension App {
 
     func updateAnswerLook() {
         updateClearKey()
-        answerText.textColor = answerTextColor.withAlphaComponent(answerTextOpacity)
+        answerText.textColor = answerTextColor
         // Without a background a trace of color stays: macOS sends clicks straight through fully clear windows, so no moving or scrolling.
         answerPanel.contentView?.layer?.backgroundColor = answerColor.withAlphaComponent(answerBackground ? 1 : 0.01).cgColor
         // A box you can't see shouldn't block clicks on what's underneath.
-        answerPanel.ignoresMouseEvents = answerPanel.alphaValue == 0 || (!answerBackground && (answerText.string.isEmpty || answerTextOpacity == 0))
+        answerPanel.ignoresMouseEvents = answerPanel.alphaValue == 0 || (!answerBackground && answerText.string.isEmpty)
     }
 
     func applyAnswerOpacity(_ a: CGFloat) {
@@ -224,5 +226,4 @@ extension App {
     }
 }
 weak var answerOpacityLabel: NSTextField?
-weak var answerTextOpacityLabel: NSTextField?
 var answerTimer: Timer?
