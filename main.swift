@@ -15,7 +15,7 @@ struct Shortcut: Equatable { var code: UInt32; var mods: UInt32; var label: Stri
 final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDelegate, NSWindowDelegate, WKScriptMessageHandler, NSMenuDelegate {
     var panel: Panel!
     var web: WKWebView!
-    var hotKeys: [UInt32: EventHotKeyRef] = [:] // 1 = show/hide, 2 = auto-send on/off, 3 = opacity 0% / back
+    var hotKeys: [UInt32: EventHotKeyRef] = [:] // 1 = show/hide, 2 = auto-send on/off, 3 = opacity 0% / back, 4 = answer box
     var statusItem: NSStatusItem!
     var autoPaste = UserDefaults.standard.object(forKey: "autoPaste") as? Bool ?? true
     var popups: [NSWindow] = []
@@ -94,6 +94,7 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
         1: Shortcut(code: UInt32(kVK_ANSI_A), mods: UInt32(optionKey), label: "⌥A"), // same as ChatGPT's own launcher
         2: Shortcut(code: UInt32(kVK_ANSI_T), mods: UInt32(optionKey), label: "⌥T"),
         3: Shortcut(code: UInt32(kVK_ANSI_Z), mods: UInt32(optionKey), label: "⌥Z"),
+        4: Shortcut(code: UInt32(kVK_ANSI_B), mods: UInt32(optionKey), label: "⌥B"),
     ]
 
     func shortcut(_ id: UInt32) -> Shortcut {
@@ -127,10 +128,10 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
             GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID),
                               nil, MemoryLayout<EventHotKeyID>.size, nil, &id)
             let app = NSApp.delegate as? App
-            switch id.id { case 2: app?.toggleAutoPaste(); case 3: app?.toggleInvisible(); default: app?.toggle() }
+            switch id.id { case 2: app?.toggleAutoPaste(); case 3: app?.toggleInvisible(); case 4: app?.toggleAnswerBox(); default: app?.toggle() }
             return noErr
         }, 1, &spec, nil, nil)
-        register(2); register(3)
+        register(2); register(3); register(4)
         if !register(1) {
             let a = NSAlert()
             a.messageText = "\(shortcut(1).label) is taken"
@@ -153,7 +154,7 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
         add("\(panel.isVisible ? "Hide" : "Show") Glass Chat (\(shortcut(1).label))", #selector(menuShowHide), to: m)
         add("Auto-Send Copies (\(shortcut(2).label))", #selector(toggleAutoPaste), on: autoPaste, to: m)
         add("New Chat", #selector(newChat), to: m)
-        add("Answer Box", #selector(toggleAnswerBox), on: answerBox, to: m)
+        add("Answer Box (\(shortcut(4).label))", #selector(toggleAnswerBox), on: answerBox, to: m)
         add("Unlock Copying in Safari", #selector(toggleUnlockCopy), on: unlockCopy, to: m)
         add("Find Box in Safari (⌘F without darkening)", #selector(toggleFindBox), on: findBox, to: m)
         m.addItem(.separator())
@@ -186,8 +187,9 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
         add("Show / Hide: \(shortcut(1).label)  — Change…", #selector(changeShortcut(_:)), tag: 1, to: keys)
         add("Auto-Send On / Off: \(shortcut(2).label)  — Change…", #selector(changeShortcut(_:)), tag: 2, to: keys)
         add("Opacity 0% / Back: \(shortcut(3).label)  — Change…", #selector(changeShortcut(_:)), tag: 3, to: keys)
+        add("Answer Box: \(shortcut(4).label)  — Change…", #selector(changeShortcut(_:)), tag: 4, to: keys)
         keys.addItem(.separator())
-        add("Reset to ⌥A, ⌥T and ⌥Z", #selector(resetShortcuts), to: keys)
+        add("Reset to ⌥A, ⌥T, ⌥Z and ⌥B", #selector(resetShortcuts), to: keys)
         submenu("Shortcuts", keys)
 
         m.addItem(.separator())
@@ -274,7 +276,7 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
         hotKeys.values.forEach { UnregisterEventHotKey($0) }
         hotKeys = [:]
         let alert = NSAlert()
-        alert.messageText = ["", "New shortcut to show / hide Glass Chat", "New shortcut to turn auto-send on / off", "New shortcut to switch opacity to 0% and back"][Int(id)]
+        alert.messageText = ["", "New shortcut to show / hide Glass Chat", "New shortcut to turn auto-send on / off", "New shortcut to switch opacity to 0% and back", "New shortcut to open / close the Answer Box"][Int(id)]
         alert.informativeText = "Press the keys now: one key on its own (like F5) or a combination (like ⌥A). Esc cancels."
         alert.addButton(withTitle: "Cancel")
         var picked: Shortcut?
@@ -308,7 +310,7 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
 
         if let p = picked {
             let previous = shortcut(id)
-            if [UInt32(1), 2, 3].filter({ $0 != id }).map(shortcut).contains(where: { $0.code == p.code && $0.mods == p.mods }) {
+            if [UInt32(1), 2, 3, 4].filter({ $0 != id }).map(shortcut).contains(where: { $0.code == p.code && $0.mods == p.mods }) {
                 warn("\(p.label) is already Glass Chat's other shortcut.")
             } else {
                 save(p, for: id)
@@ -318,7 +320,7 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
                 }
             }
         }
-        register(1); register(2); register(3)
+        register(1); register(2); register(3); register(4)
     }
 
     // Names for keys whose characters aren't printable, so the menu can show them.
@@ -336,9 +338,9 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
         kVK_Home, kVK_End, kVK_PageUp, kVK_PageDown, kVK_Help]
 
     @objc func resetShortcuts() {
-        save(nil, for: 1); save(nil, for: 2); save(nil, for: 3)
+        save(nil, for: 1); save(nil, for: 2); save(nil, for: 3); save(nil, for: 4)
         if !register(1) { warn("⌥A is already used by another app (probably ChatGPT).") }
-        register(2); register(3)
+        register(2); register(3); register(4)
     }
 
     func warn(_ text: String, _ info: String = "") {

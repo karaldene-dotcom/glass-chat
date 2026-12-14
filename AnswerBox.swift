@@ -1,5 +1,5 @@
 // Answer Box: a small green window that always shows ChatGPT's latest answer to an auto-sent copy.
-// Like the dot it stays on screen when Glass Chat is hidden, until you close it. Off until switched on in the menu.
+// Like the dot it stays on screen when Glass Chat is hidden, until you close it (⌥B or the menu). Off until switched on.
 import AppKit
 
 let answerColor = NSColor(srgbRed: 0, green: 144 / 255, blue: 0, alpha: 1)
@@ -19,8 +19,11 @@ let answerText: NSTextView = {
 let answerPanel: Panel = {
     // nonactivating: clicking or scrolling it doesn't take you out of the app you are in
     let p = Panel(contentRect: NSRect(x: 0, y: 0, width: 260, height: 140),
-                  styleMask: [.titled, .closable, .resizable, .utilityWindow, .nonactivatingPanel], backing: .buffered, defer: false)
+                  styleMask: [.titled, .resizable, .utilityWindow, .nonactivatingPanel], backing: .buffered, defer: false)
+    // No visible title or buttons; the empty strip at the top is the handle for moving it.
     p.title = "Answer"
+    p.titleVisibility = .hidden
+    [.closeButton, .miniaturizeButton, .zoomButton].forEach { p.standardWindowButton($0)?.isHidden = true }
     p.backgroundColor = answerColor
     p.titlebarAppearsTransparent = true
     p.minSize = NSSize(width: 120, height: 60)
@@ -40,9 +43,6 @@ let answerPanel: Panel = {
         p.setFrameOrigin(NSPoint(x: s.maxX - p.frame.width - 14, y: s.minY + 14))
     }
     p.setFrameAutosaveName("answer")
-    NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: p, queue: .main) { _ in
-        UserDefaults.standard.set(false, forKey: "answerBox") // its red button: stays closed until switched on again
-    }
     return p
 }()
 
@@ -50,9 +50,8 @@ extension App {
     var answerBox: Bool { UserDefaults.standard.bool(forKey: "answerBox") }
 
     @objc func toggleAnswerBox() {
-        if answerBox { answerPanel.close(); return }
-        UserDefaults.standard.set(true, forKey: "answerBox")
-        showAnswerBox()
+        UserDefaults.standard.set(!answerBox, forKey: "answerBox")
+        if answerBox { showAnswerBox() } else { answerPanel.orderOut(nil) }
     }
 
     func showAnswerBox() {
