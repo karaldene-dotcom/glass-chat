@@ -182,6 +182,8 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
         if answerBox {
             answerOpacityLabel = slider(answerPanel.alphaValue, "Answer Box opacity", #selector(answerOpacitySlid(_:)))
             applyAnswerOpacity(answerPanel.alphaValue)
+            answerTextOpacityLabel = slider(answerTextOpacity, "Answer Box text opacity", #selector(answerTextOpacitySlid(_:)))
+            updateTextOpacityLabel()
             let colors = NSMenu()
             add("Show Background", #selector(toggleAnswerBackground), on: answerBackground, to: colors)
             add("Background Color…", #selector(pickAnswerColor), to: colors)

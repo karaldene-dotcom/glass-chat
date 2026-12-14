@@ -122,6 +122,16 @@ extension App {
         UserDefaults.standard.set(sender.doubleValue, forKey: "answerOpacity")
     }
 
+    var answerTextOpacity: CGFloat { UserDefaults.standard.object(forKey: "answerTextOpacity") as? CGFloat ?? 1 }
+
+    @objc func answerTextOpacitySlid(_ sender: NSSlider) {
+        UserDefaults.standard.set(sender.doubleValue, forKey: "answerTextOpacity")
+        if answerText.string.isEmpty { showAnswer("Answers look like this.") }
+        updateAnswerLook()
+        updateTextOpacityLabel()
+    }
+    func updateTextOpacityLabel() { answerTextOpacityLabel?.stringValue = "Answer text opacity: \(Int((answerTextOpacity * 100).rounded()))%" }
+
     var answerBackground: Bool { UserDefaults.standard.object(forKey: "answerBackground") as? Bool ?? true }
 
     // Saved as [red, green, blue], 0 to 1.
@@ -200,11 +210,11 @@ extension App {
 
     func updateAnswerLook() {
         updateClearKey()
-        answerText.textColor = answerTextColor
+        answerText.textColor = answerTextColor.withAlphaComponent(answerTextOpacity)
         // Without a background a trace of color stays: macOS sends clicks straight through fully clear windows, so no moving or scrolling.
         answerPanel.contentView?.layer?.backgroundColor = answerColor.withAlphaComponent(answerBackground ? 1 : 0.01).cgColor
         // A box you can't see shouldn't block clicks on what's underneath.
-        answerPanel.ignoresMouseEvents = answerPanel.alphaValue == 0 || (!answerBackground && answerText.string.isEmpty)
+        answerPanel.ignoresMouseEvents = answerPanel.alphaValue == 0 || (!answerBackground && (answerText.string.isEmpty || answerTextOpacity == 0))
     }
 
     func applyAnswerOpacity(_ a: CGFloat) {
@@ -214,4 +224,5 @@ extension App {
     }
 }
 weak var answerOpacityLabel: NSTextField?
+weak var answerTextOpacityLabel: NSTextField?
 var answerTimer: Timer?
