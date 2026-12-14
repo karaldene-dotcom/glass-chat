@@ -2,7 +2,6 @@
 // that removes copy blocks (no selecting, no ⌘C, no right-click, invisible layers over text, embedded frames).
 import AppKit
 
-// No double quotes or backslashes in here: it goes inside an AppleScript string.
 // The page is set up once; inline rules and embedded frames are checked every time.
 let unlockJS = """
 (() => {
@@ -13,8 +12,8 @@ const unlock = w => {
   if (!w.__copyUnlock) {
     w.__copyUnlock = 1;
     const s = d.createElement('style'); s.textContent = css; d.documentElement.append(s);
-    ['copy','cut','paste','selectstart','contextmenu','dragstart','keydown'].forEach(t => w.addEventListener(t, e => {
-      if (t !== 'keydown' || e.metaKey || e.ctrlKey) e.stopImmediatePropagation(); }, true));
+    ['copy','cut','selectstart','contextmenu','dragstart','keydown'].forEach(t => w.addEventListener(t, e => {
+      if (t !== 'keydown' || (e.metaKey && 'cxa'.includes(e.key.toLowerCase()))) e.stopImmediatePropagation(); }, true));
     // An empty, non-clickable layer lying over text lets clicks fall through to the text below it.
     let last = null;
     w.addEventListener('mousemove', e => {
@@ -25,7 +24,7 @@ const unlock = w => {
       if (stack.slice(1).some(el => !el.contains(top) && el.innerText && el.innerText.trim())) top.style.setProperty('pointer-events', 'none', 'important');
     }, true);
   }
-  ['oncopy','oncut','onpaste','onselectstart','oncontextmenu','ondragstart'].forEach(p => {
+  ['oncopy','oncut','onselectstart','oncontextmenu','ondragstart'].forEach(p => {
     d[p] = null; if (d.body) d.body[p] = null;
     d.querySelectorAll('[' + p + ']').forEach(el => el.removeAttribute(p)); });
   for (let i = 0; i < w.frames.length; i++) unlock(w.frames[i]);
@@ -33,12 +32,7 @@ const unlock = w => {
 unlock(window);
 })();
 """
-let unlockScript: NSAppleScript = {
-    assert(!unlockJS.contains("\"") && !unlockJS.contains("\\"))
-    let s = NSAppleScript(source: "tell application id \"com.apple.Safari\" to do JavaScript \"\(unlockJS)\" in current tab of front window")!
-    s.compileAndReturnError(nil)
-    return s
-}()
+var safariScript: NSAppleScript? // what runs in Safari's tab; rebuilt after a switch in the menu changes
 var unlockWarned = false // the setup message shows once per launch, not every second
 
 extension App {
@@ -47,24 +41,36 @@ extension App {
         set { UserDefaults.standard.set(newValue, forKey: "unlockCopy") }
     }
 
-    @objc func toggleUnlockCopy() { unlockCopy.toggle() }
+    @objc func toggleUnlockCopy() { unlockCopy.toggle(); safariScript = nil }
 
-    func unlockTick() {
-        guard unlockCopy, NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.apple.Safari" else { return }
+    func buildSafariScript() -> NSAppleScript {
+        let js = (unlockCopy ? unlockJS : "") + (findBox ? findJS : "window.__glassFind = false;")
+            + "window.__glassAsk ? window.__glassAsk() : '';"
+        let quoted = js.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "\"", with: "\\\"")
+        let s = NSAppleScript(source: "tell application id \"com.apple.Safari\" to do JavaScript \"\(quoted)\" in current tab of front window")!
+        s.compileAndReturnError(nil)
+        return s
+    }
+
+    func safariTick() {
+        guard unlockCopy || findBox, NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.apple.Safari" else { return }
         var err: NSDictionary?
-        unlockScript.executeAndReturnError(&err)
+        let script = safariScript ?? buildSafariScript()
+        safariScript = script
+        let answer = script.executeAndReturnError(&err)
+        if err == nil { findAnswer(answer.stringValue ?? "") }
         guard let err, !unlockWarned else { return }
         let number = err[NSAppleScript.errorNumber] as? Int ?? 0
         let message = err[NSAppleScript.errorMessage] as? String ?? ""
         // Other errors (no window open, Safari's own start page) are normal: just try again next second.
         if number == -1743 {
             unlockWarned = true
-            warn("Glass Chat needs permission to control Safari to unlock copying.",
-                 "Open System Settings → Privacy & Security → Automation, find Glass Chat and turn on Safari. Or turn off Unlock Copying in Safari in the Glass Chat menu.")
+            warn("Glass Chat needs permission to control Safari.",
+                 "Open System Settings → Privacy & Security → Automation, find Glass Chat and turn on Safari. Or turn off Unlock Copying and Find Box in the Glass Chat menu.")
         } else if message.contains("Allow JavaScript") {
             unlockWarned = true
-            warn("To unlock copying, turn on one Safari setting.",
-                 "In Safari: Settings → Advanced → tick \"Show features for web developers\". Then in the Develop menu, tick \"Allow JavaScript from Apple Events\". Or turn off Unlock Copying in Safari in the Glass Chat menu.")
+            warn("Glass Chat needs one Safari setting.",
+                 "In Safari: Settings → Advanced → tick \"Show features for web developers\". Then in the Develop menu, tick \"Allow JavaScript from Apple Events\". Or turn off Unlock Copying and Find Box in the Glass Chat menu.")
         }
     }
 }
