@@ -56,18 +56,34 @@ extension App {
 
     @objc func toggleAnswerBox() {
         UserDefaults.standard.set(!answerBox, forKey: "answerBox")
-        if answerBox { showAnswerBox() } else { answerPanel.orderOut(nil) }
+        if answerBox { showAnswerBox() } else { answerPanel.orderOut(nil); answerTimer?.invalidate() }
     }
 
     func showAnswerBox() {
         guard answerBox else { return }
         applyAnswerOpacity(UserDefaults.standard.object(forKey: "answerOpacity") as? CGFloat ?? 1)
         answerPanel.orderFrontRegardless()
+        startAnswerTimer()
     }
 
     func showAnswer(_ text: String) {
         answerText.string = text
         answerText.scroll(.zero)
+        startAnswerTimer()
+    }
+
+    var answerSeconds: Int { UserDefaults.standard.object(forKey: "answerSeconds") as? Int ?? 5 } // 0 = never clear
+
+    @objc func setAnswerSeconds(_ sender: NSMenuItem) {
+        UserDefaults.standard.set(sender.tag, forKey: "answerSeconds")
+        startAnswerTimer()
+    }
+
+    // Counts only while the box is open, so an answer that came while it was closed can still be read.
+    func startAnswerTimer() {
+        answerTimer?.invalidate()
+        guard answerBox, answerSeconds > 0, !answerText.string.isEmpty else { return }
+        answerTimer = .scheduledTimer(withTimeInterval: TimeInterval(answerSeconds), repeats: false) { _ in answerText.string = "" }
     }
 
     @objc func answerOpacitySlid(_ sender: NSSlider) {
@@ -82,3 +98,4 @@ extension App {
     }
 }
 weak var answerOpacityLabel: NSTextField?
+var answerTimer: Timer?
