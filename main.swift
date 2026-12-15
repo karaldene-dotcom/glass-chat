@@ -88,6 +88,7 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
         Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { _ in (NSApp.delegate as? App)?.safariTick() }
         show()
         showAnswerBox()
+        finishUpdate()
     }
 
     let defaultShortcuts: [UInt32: Shortcut] = [
@@ -230,23 +231,85 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
         guard FileManager.default.fileExists(atPath: src + "/.git") else {
             return warn("Glass Chat can't update itself", "It wasn't installed with git clone. Install it again with the command from github.com/karaldene-dotcom/glass-chat, then updates work from this menu.")
         }
+        updateStep("Checking for updates…", nil)
         sh("git fetch -q && git rev-list --count 'HEAD..@{u}'", in: src) { [self] status, out in
+            updateWindow.orderOut(nil)
             guard status == 0, let n = Int(out.trimmingCharacters(in: .whitespacesAndNewlines)) else {
                 return warn("Couldn't check for updates", "Check your internet connection and try again.")
             }
             guard n > 0 else { return warn("Glass Chat is up to date.") }
             let a = NSAlert()
             a.messageText = "A new version of Glass Chat is available"
-            a.informativeText = "Update now? It takes about a minute. Glass Chat closes and opens again by itself. Your settings and ChatGPT sign-in are kept."
+            a.informativeText = "Update now? It takes about \(Int(buildSeconds + 5)) seconds. Glass Chat closes and opens again by itself. Your settings and ChatGPT sign-in are kept."
             a.addButton(withTitle: "Update")
             a.addButton(withTitle: "Later")
             NSApp.activate(ignoringOtherApps: true)
             guard a.runModal() == .alertFirstButtonReturn else { return }
-            // install.sh quits this copy and opens the new one; if we're still here afterwards, something failed and the old version stays.
-            sh("{ git pull --ff-only && GLASSCHAT_UPDATE=1 ./install.sh; } > update.log 2>&1", in: src) { [self] status, _ in
-                if status != 0 { warn("The update didn't work", "Glass Chat wasn't changed. Details are in \(src)/update.log") }
+            let failed = { [self] in
+                updateTimer?.invalidate(); updateWindow.orderOut(nil)
+                UserDefaults.standard.removeObject(forKey: "buildStarted")
+                warn("The update didn't work", "Glass Chat wasn't changed. Details are in \(src)/update.log")
+            }
+            updateStep("Downloading…", 0.05)
+            sh("git pull --ff-only > update.log 2>&1", in: src) { [self] status, _ in
+                guard status == 0 else { return failed() }
+                // Building is most of the wait; the bar fills over the time the last build took on this Mac.
+                let start = Date()
+                UserDefaults.standard.set(start.timeIntervalSince1970, forKey: "buildStarted")
+                updateStep("Building the new version…", 0.15)
+                updateTimer = .scheduledTimer(withTimeInterval: 0.1, repeats: true) { [self] _ in
+                    updateBar.doubleValue = 0.15 + 0.8 * min(1, Date().timeIntervalSince(start) / buildSeconds)
+                }
+                // install.sh quits this copy and opens the new one; if we're still here afterwards, something failed and the old version stays.
+                sh("GLASSCHAT_UPDATE=1 ./install.sh >> update.log 2>&1", in: src) { status, _ in if status != 0 { failed() } }
             }
         }
+    }
+
+    // How long an update's build took last time on this Mac (the new copy measures it when it starts).
+    var buildSeconds: Double { max(3, UserDefaults.standard.object(forKey: "buildSeconds") as? Double ?? 20) }
+
+    // Small window showing what an update is doing. progress nil = bar that just moves (we can't tell how long).
+    lazy var updateText = NSTextField(labelWithString: "")
+    lazy var updateBar: NSProgressIndicator = {
+        let b = NSProgressIndicator(frame: NSRect(x: 20, y: 18, width: 260, height: 16))
+        b.minValue = 0; b.maxValue = 1
+        return b
+    }()
+    lazy var updateWindow: NSPanel = {
+        let w = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 300, height: 80), styleMask: [.titled, .utilityWindow, .nonactivatingPanel],
+                        backing: .buffered, defer: false)
+        w.title = "Glass Chat Update"
+        w.level = .floating
+        w.hidesOnDeactivate = false
+        w.canHide = false
+        w.isReleasedWhenClosed = false
+        w.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        updateText.frame = NSRect(x: 20, y: 44, width: 260, height: 18)
+        w.contentView?.addSubview(updateText)
+        w.contentView?.addSubview(updateBar)
+        w.center()
+        return w
+    }()
+    var updateTimer: Timer?
+
+    func updateStep(_ text: String, _ progress: Double?) {
+        updateText.stringValue = text
+        updateBar.isIndeterminate = progress == nil
+        if let progress { updateBar.stopAnimation(nil); updateBar.doubleValue = progress } else { updateBar.startAnimation(nil) }
+        updateWindow.orderFrontRegardless()
+    }
+
+    // Started by an update: say it worked, and remember how long it took for the next one's bar.
+    func finishUpdate() {
+        let d = UserDefaults.standard
+        guard let started = d.object(forKey: "buildStarted") as? Double else { return }
+        d.removeObject(forKey: "buildStarted")
+        let took = Date().timeIntervalSince1970 - started
+        guard took < 600 else { return } // an old leftover, not this update
+        d.set(took, forKey: "buildSeconds")
+        updateStep("Updated ✓", 1)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [self] in updateWindow.orderOut(nil) }
     }
 
     // Run a shell command in a folder without blocking the app; hand back its exit status and output.
