@@ -28,7 +28,8 @@ BIN="$(mktemp -d)/GlassChat"
 swiftc -O -swift-version 5 main.swift CopyUnlock.swift FindBox.swift AnswerBox.swift -o "$BIN" 2> build-errors.log || {
   echo "Build failed. Details are in build-errors.log"; exit 1; }
 rm -f build-errors.log
-pkill -x GlassChat 2>/dev/null || true
+# -a: also when Glass Chat itself runs this (Check for Updates); without it pkill skips the app that started it.
+pkill -a -x GlassChat 2>/dev/null || true
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS"
 mv "$BIN" "$APP/Contents/MacOS/GlassChat"
