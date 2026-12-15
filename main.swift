@@ -261,7 +261,11 @@ final class App: NSObject, NSApplicationDelegate, WKUIDelegate, WKNavigationDele
                     updateBar.doubleValue = 0.15 + 0.8 * min(1, Date().timeIntervalSince(start) / buildSeconds)
                 }
                 // install.sh quits this copy and opens the new one; if we're still here afterwards, something failed and the old version stays.
-                sh("GLASSCHAT_UPDATE=1 ./install.sh >> update.log 2>&1", in: src) { status, _ in if status != 0 { failed() } }
+                sh("GLASSCHAT_UPDATE=1 ./install.sh >> update.log 2>&1", in: src) { [self] status, _ in
+                    if status != 0 { return failed() }
+                    updateStep("Restarting…", 1)
+                    restart() // install.sh normally quits this copy itself; if it didn't, the new version is installed anyway
+                }
             }
         }
     }
