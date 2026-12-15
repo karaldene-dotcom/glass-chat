@@ -103,7 +103,7 @@ The ⌘ shortcuts work while the Glass Chat window is selected.
 
 ## Update
 
-Click the menu bar icon → **Check for Updates…**. If there's a new version, click **Update**: Glass Chat downloads it, builds it and opens again by itself, usually in under a minute. A small window with a loading bar shows each step, and says **Updated ✓** when it's done. Your settings and ChatGPT sign-in are kept. If the update fails, the old version keeps working.
+Click the menu bar icon → **Check for Updates…**. If there's a new version, click **Update**: Glass Chat downloads it, builds it and opens again by itself, usually in under a minute. A small window with a loading bar shows each step, and says **Updated ✓** when it's done. Your settings and ChatGPT sign-in are kept. If the update fails, the old version keeps working, and the details are in `update.log` in the glass-chat folder.
 
 Versions from before December 9, 2026 don't have that menu item yet. Update those once in Terminal:
 
