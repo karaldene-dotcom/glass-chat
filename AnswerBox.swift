@@ -55,11 +55,22 @@ let answerPanel: Panel = {
 }()
 
 // A box too short for one normal line gets smaller text, so one line always fits.
+var answerRaw = "" // the answer itself, without the empty lines added below it
+
+// Empty lines under the answer, one box high: scrolled all the way down, the box shows nothing.
+func padAnswer() {
+    guard !answerRaw.isEmpty, let font = answerText.font, let box = answerText.enclosingScrollView else { return }
+    let lines = Int((box.contentSize.height / answerText.layoutManager!.defaultLineHeight(for: font)).rounded(.up))
+    let padded = answerRaw + String(repeating: "\n", count: max(1, lines))
+    if answerText.string != padded { answerText.string = padded }
+}
+
 func fitAnswerText(_ p: NSWindow) {
     let h = p.frame.height, inset = min(3, h * 0.08)
     answerText.textContainerInset = NSSize(width: 6, height: inset)
     answerText.font = .systemFont(ofSize: min(13, (h - 2 * inset) / 1.25))
     p.contentView?.layer?.cornerRadius = min(10, h / 3)
+    padAnswer()
 }
 
 extension App {
@@ -78,7 +89,8 @@ extension App {
     }
 
     func showAnswer(_ text: String) {
-        answerText.string = text
+        answerRaw = text
+        padAnswer()
         answerText.scroll(.zero)
         updateAnswerLook()
         startAnswerTimer()
@@ -107,6 +119,7 @@ extension App {
 
     func clearAnswer() {
         answerTimer?.invalidate()
+        answerRaw = ""
         answerText.string = ""
         updateAnswerLook()
     }
